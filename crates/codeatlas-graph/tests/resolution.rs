@@ -265,19 +265,6 @@ fn rust_globs_enums_and_nested_modules() {
 }
 
 #[test]
-fn exports_are_escaped() {
-    let p = project(&[("a\"b.ts", "import './c'; "), ("c.ts", "")]);
-    let dot = codeatlas_graph::to_dot(&p.files);
-    assert!(
-        dot.contains(r#""a\"b.ts" -> "c.ts" [label="imports", style=solid];"#),
-        "{dot}"
-    );
-    let mermaid = codeatlas_graph::to_mermaid(&p.files);
-    assert!(mermaid.contains("n0[\"a&quot;b.ts\"]"), "{mermaid}");
-    assert!(mermaid.contains("n0 -->|imports| n1"));
-}
-
-#[test]
 fn import_aliases_forward_their_target() {
     let p = project(&[
         (

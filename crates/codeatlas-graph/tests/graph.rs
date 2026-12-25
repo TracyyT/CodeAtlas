@@ -139,3 +139,17 @@ fn very_long_chains_do_not_overflow() {
     assert!(g.cycles(|_| true).is_empty());
     assert_eq!(g.dependency_depths(|_| true)[0], 49_999);
 }
+
+/// Built in memory because Windows does not allow quotes in file names.
+#[test]
+fn exports_are_escaped() {
+    let g = graph(&[("a\"b.ts", "c.ts")]);
+    let dot = codeatlas_graph::to_dot(&g);
+    assert!(
+        dot.contains(r#""a\"b.ts" -> "c.ts" [label="imports", style=solid];"#),
+        "{dot}"
+    );
+    let mermaid = codeatlas_graph::to_mermaid(&g);
+    assert!(mermaid.contains("n0[\"a&quot;b.ts\"]"), "{mermaid}");
+    assert!(mermaid.contains("n0 -->|imports| n1"));
+}
