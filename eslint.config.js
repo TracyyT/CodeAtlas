@@ -29,5 +29,10 @@ export default defineConfig([
     extends: [reactHooks.configs.flat.recommended],
     languageOptions: { globals: globals.browser },
   },
+  {
+    // The test runner itself waits for its tests.
+    files: ["apps/vscode/test/client.test.ts"],
+    rules: { "@typescript-eslint/no-floating-promises": ["error", { allowForKnownSafeCalls: [{ from: "package", package: "node:test", name: "test" }] }] },
+  },
   { files: ["**/*.{js,mjs}"], languageOptions: { globals: globals.node } },
 ]);
