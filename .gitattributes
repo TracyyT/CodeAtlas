@@ -1,0 +1,5 @@
+# Fixtures and generated files are compared byte for byte.
+* text=auto eol=lf
+*.png binary
+*.icns binary
+*.ico binary
