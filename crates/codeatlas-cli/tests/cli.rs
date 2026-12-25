@@ -212,6 +212,8 @@ fn impact_accepts_paths_relative_to_the_current_directory() {
     assert!(run.stdout.contains("src/domain/user.ts"));
 }
 
+/// Windows does not allow quotes in file names.
+#[cfg(unix)]
 #[test]
 fn graph_formats_escape_names() {
     let dir = TempDir::new().unwrap();
