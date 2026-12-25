@@ -5,7 +5,7 @@ mod overview;
 
 pub use changes::{diff, impact, watch};
 pub use checks::{DiagnosticFilter, complexity, cycles, diagnostics};
-pub use graphs::{export, graph, schema};
+pub use graphs::{export, graph, schema, serve};
 pub use overview::{cache, scan, summary};
 
 use crate::args::Traversal;

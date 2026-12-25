@@ -45,11 +45,7 @@ impl Session {
         let show_progress = !self.global.quiet && std::io::stderr().is_terminal();
         let options = OpenOptions {
             config_file: self.global.config.clone(),
-            cache_dir: if self.global.no_cache {
-                None
-            } else {
-                default_cache_dir()
-            },
+            cache_dir: self.cache_dir(),
             progress: show_progress.then(|| Box::new(draw_progress) as _),
             ..OpenOptions::default()
         };
@@ -67,6 +63,14 @@ impl Session {
             output::millis(update.total)
         );
         Ok(project)
+    }
+
+    pub fn cache_dir(&self) -> Option<PathBuf> {
+        if self.global.no_cache {
+            None
+        } else {
+            default_cache_dir()
+        }
     }
 
     pub fn note(&self, text: &str) {
@@ -186,7 +190,8 @@ fn run(cli: Cli) -> anyhow::Result<Outcome> {
             nonce,
         ),
         Command::Cache { path, clear } => commands::cache(&session, &path, clear),
-        Command::Schema => commands::schema(),
+        Command::Serve => commands::serve(&session),
+        Command::Schema { protocol } => commands::schema(protocol),
     }
 }
 

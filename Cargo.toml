@@ -18,6 +18,7 @@ codeatlas-parser = { path = "crates/codeatlas-parser", version = "0.1.0" }
 codeatlas-index = { path = "crates/codeatlas-index", version = "0.1.0" }
 codeatlas-graph = { path = "crates/codeatlas-graph", version = "0.1.0" }
 codeatlas-analysis = { path = "crates/codeatlas-analysis", version = "0.1.0" }
+codeatlas-service = { path = "crates/codeatlas-service", version = "0.1.0" }
 
 anyhow = "1"
 blake3 = "1.8"

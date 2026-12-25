@@ -15,6 +15,7 @@ codeatlas-analysis.workspace = true
 codeatlas-core.workspace = true
 codeatlas-graph.workspace = true
 codeatlas-index.workspace = true
+codeatlas-service.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 globset.workspace = true

@@ -342,3 +342,27 @@ fn watch_reports_each_change() {
     let event: Value = serde_json::from_str(&line.unwrap()).unwrap();
     assert_eq!(event["added"], 1);
 }
+
+#[test]
+fn serve_answers_over_standard_streams() {
+    let cli = webapp();
+    let mut child = cli
+        .command(&["serve"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let request = serde_json::json!({"id": 1, "method": "open", "params": {"path": cli.root}});
+    let mut stdin = child.stdin.take().unwrap();
+    std::io::Write::write_all(&mut stdin, format!("{request}\n").as_bytes()).unwrap();
+    drop(stdin);
+    let run: Run = child.wait_with_output().unwrap().into();
+    assert_eq!(run.code, 0);
+    let answer: Value = run
+        .stdout
+        .lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .find(|m| m["id"] == 1)
+        .unwrap();
+    assert_eq!(answer["result"]["name"], "webapp");
+}

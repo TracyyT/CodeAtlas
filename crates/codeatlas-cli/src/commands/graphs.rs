@@ -165,7 +165,20 @@ pub fn file_csv(analysis: &Analysis) -> String {
     out
 }
 
-pub fn schema() -> anyhow::Result<Outcome> {
+pub fn serve(session: &Session) -> anyhow::Result<Outcome> {
+    codeatlas_service::serve(
+        std::io::stdin().lock(),
+        std::io::stdout(),
+        session.cache_dir(),
+    )?;
+    Ok(String::new().into())
+}
+
+pub fn schema(protocol: bool) -> anyhow::Result<Outcome> {
+    if protocol {
+        let schema = codeatlas_service::protocol::schema();
+        return Ok(format!("{}\n", serde_json::to_string_pretty(&schema)?).into());
+    }
     // Fields left out when empty are optional only from the reader's side.
     let schema = SchemaSettings::draft2020_12()
         .for_serialize()
