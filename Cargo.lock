@@ -81,6 +81,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "codeatlas-analysis"
+version = "0.1.0"
+dependencies = [
+ "codeatlas-core",
+ "codeatlas-graph",
+ "codeatlas-index",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "codeatlas-core"
 version = "0.1.0"
 dependencies = [
