@@ -1,0 +1,7 @@
+[architecture]
+forbidden_dependencies = [
+  { from = "src/domain/**", to = "src/infrastructure/**", reason = "The domain must stay independent of storage." },
+]
+
+[diagnostics]
+entry_points = ["src/main.ts"]
