@@ -1,0 +1,127 @@
+{
+  "name": "codeatlas-vscode",
+  "displayName": "CodeAtlas",
+  "description": "Understand your codebase. See the impact.",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "codeatlas",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TracyyT/codeatlas.git",
+    "directory": "apps/vscode"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Visualization",
+    "Linters"
+  ],
+  "keywords": [
+    "architecture",
+    "dependencies",
+    "impact analysis",
+    "graph"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "CodeAtlas starts an analysis process that reads the workspace and its Git data."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "The analysis reads files from the local disk."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "codeatlas.analyzeWorkspace",
+        "title": "Analyze Workspace",
+        "category": "CodeAtlas"
+      },
+      {
+        "command": "codeatlas.openGraph",
+        "title": "Open Architecture Graph",
+        "category": "CodeAtlas"
+      },
+      {
+        "command": "codeatlas.showFileDependencies",
+        "title": "Show File Dependencies",
+        "category": "CodeAtlas"
+      },
+      {
+        "command": "codeatlas.analyzeSymbolImpact",
+        "title": "Analyze Symbol Impact",
+        "category": "CodeAtlas"
+      },
+      {
+        "command": "codeatlas.detectCycles",
+        "title": "Detect Circular Dependencies",
+        "category": "CodeAtlas"
+      },
+      {
+        "command": "codeatlas.refreshIndex",
+        "title": "Refresh Index",
+        "category": "CodeAtlas"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "codeatlas.showFileDependencies",
+          "when": "editorIsOpen"
+        },
+        {
+          "command": "codeatlas.analyzeSymbolImpact",
+          "when": "editorIsOpen"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "codeatlas.analyzeSymbolImpact",
+          "group": "navigation@50",
+          "when": "resourceScheme == file && editorLangId =~ /^(typescript|typescriptreact|javascript|javascriptreact|python|rust)$/"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "CodeAtlas",
+      "properties": {
+        "codeatlas.enginePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Path of the `codeatlas` program. Empty uses the one that comes with the extension, or else the one on the `PATH`."
+        },
+        "codeatlas.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Update the results when files change on disk."
+        },
+        "codeatlas.diagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show findings in the Problems panel after an analysis."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/client.test.ts",
+    "test:host": "node scripts/build.mjs && node test/run.ts",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@codeatlas/shared-types": "^0.1.0",
+    "@types/vscode": "1.100",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2"
+  }
+}
