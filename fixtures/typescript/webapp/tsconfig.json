@@ -1,0 +1,7 @@
+{
+  // Comments and trailing commas are valid here.
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"], "@auth": ["src/auth/index.ts"], },
+  },
+}
