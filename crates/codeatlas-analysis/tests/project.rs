@@ -2,8 +2,8 @@
 
 mod support;
 
-use codeatlas_analysis::{OpenOptions, Project, ProjectError};
-use codeatlas_core::RepoPath;
+use codeatlas_analysis::{ConfigOverrides, OpenOptions, Project, ProjectError};
+use codeatlas_core::{Language, RepoPath};
 use codeatlas_index::CancelToken;
 use support::{open, write};
 use tempfile::TempDir;
@@ -78,4 +78,44 @@ fn cancellation_keeps_the_current_snapshot() {
             .unwrap()
             .is_cancelled()
     );
+}
+
+#[test]
+fn overrides_extend_the_repository_configuration() {
+    let dir = TempDir::new().unwrap();
+    write(
+        dir.path(),
+        &[
+            ("codeatlas.toml", "[analysis]\nexclude = [\"a/**\"]"),
+            ("a/a.ts", ""),
+            ("b/b.ts", ""),
+            ("c/c.ts", ""),
+            ("c/c.py", ""),
+        ],
+    );
+    let mut project = open(dir.path());
+    let token = CancelToken::default();
+    let overrides = ConfigOverrides {
+        exclude: vec!["b/**".into()],
+        languages: vec![Language::TypeScript],
+        ..ConfigOverrides::default()
+    };
+    project.set_overrides(overrides, &token).unwrap();
+    let files = |p: &Project| -> Vec<String> {
+        p.analysis()
+            .index
+            .files
+            .keys()
+            .map(ToString::to_string)
+            .collect()
+    };
+    assert_eq!(files(&project), ["c/c.ts"]);
+
+    let broken = ConfigOverrides {
+        exclude: vec!["[".into()],
+        ..ConfigOverrides::default()
+    };
+    assert!(project.set_overrides(broken, &token).is_err());
+    project.refresh(&token).unwrap();
+    assert_eq!(files(&project), ["c/c.ts"]);
 }
