@@ -370,18 +370,23 @@ impl Service {
         let stop = Arc::new(AtomicBool::new(false));
         let (shared, stopped) = (self.shared.clone(), stop.clone());
         let thread = std::thread::spawn(move || {
+            // Files may have changed after the analysis and before the watcher
+            // existed, so the first round looks at everything.
+            let mut paths = None;
             while !stopped.load(Ordering::Relaxed) {
-                let paths = watcher.next_batch(WATCH_POLL);
-                if paths.is_empty() {
-                    continue;
-                }
-                match shared.apply(&paths) {
+                let result = shared.apply(paths.as_deref());
+                match result {
                     Ok(Some(next)) => watcher = next,
                     Ok(None) => {}
                     Err(error) => (shared.events)(Event::UpdateFailed {
                         message: error.to_string(),
                     }),
                 }
+                let mut batch = Vec::new();
+                while batch.is_empty() && !stopped.load(Ordering::Relaxed) {
+                    batch = watcher.next_batch(WATCH_POLL);
+                }
+                paths = Some(batch);
             }
         });
         *lock(&self.watch) = Some(Watch { stop, thread });
@@ -414,18 +419,22 @@ impl Drop for Service {
 }
 
 impl Shared {
-    /// Handles changed paths. Returns a new watcher when the configuration
-    /// changed and the old one filters by outdated rules.
+    /// Handles changed paths, or checks every file without any. Returns a new
+    /// watcher when the configuration changed and the old one filters by
+    /// outdated rules.
     fn apply(
         &self,
-        paths: &[RepoPath],
+        paths: Option<&[RepoPath]>,
     ) -> Result<Option<codeatlas_index::RepositoryWatcher>, ServiceError> {
         let mut guard = lock(&self.project);
         let project = guard.as_mut().ok_or(ServiceError::NoRepository)?;
         let previous = project.analysis().clone();
-        let update = project
-            .update_paths(paths, &CancelToken::default())?
-            .clone();
+        let cancel = CancelToken::default();
+        let update = match paths {
+            Some(paths) => project.update_paths(paths, &cancel)?,
+            None => project.refresh(&cancel)?,
+        }
+        .clone();
         if Arc::ptr_eq(&previous, project.analysis()) {
             return Ok(None);
         }

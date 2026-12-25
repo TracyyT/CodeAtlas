@@ -366,6 +366,22 @@ fn watching_publishes_updates() {
 }
 
 #[test]
+fn watching_catches_up_with_earlier_changes() {
+    let dir = TempDir::new().unwrap();
+    write(dir.path(), &[("a.ts", "export const a = 1;")]);
+    let client = Client::open(dir.path());
+    write(dir.path(), &[("b.ts", "export const b = 1;")]);
+    while client.events.try_recv().is_ok() {}
+    client.ok("watch", json!({"enabled": true}));
+    let updated = std::iter::from_fn(|| client.events.recv_timeout(Duration::from_secs(20)).ok())
+        .find(|e| !matches!(e, Event::Progress { .. }));
+    assert!(
+        matches!(updated, Some(Event::Updated { added: 1, .. })),
+        "{updated:?}"
+    );
+}
+
+#[test]
 fn page_rejects_unsafe_nonces() {
     let client = Client::open(&webapp());
     let page = client.ok("page", json!({"nonce": "abc", "focus": "validateToken"}));
