@@ -5,7 +5,8 @@
   "type": "module",
   "workspaces": [
     "packages/shared-types",
-    "apps/desktop"
+    "apps/desktop",
+    "apps/vscode"
   ],
   "engines": {
     "node": ">=22"

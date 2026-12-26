@@ -19,7 +19,7 @@
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr auto / 1fr 320px;
+  body { margin: 0; padding: 0; height: 100vh; display: grid; grid-template: auto 1fr auto / 1fr 320px;
     background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, sans-serif; }
   header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
     padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -98,7 +98,7 @@ connect(data.symbolEdges, "symbol");
 
 const LIMIT = 400, WIDTH = 210, HEIGHT = 40, GAP_X = 110, GAP_Y = 14;
 const expanded = new Set();
-let selected = null, layout = new Map(), view = { x: 0, y: 0, k: 1 };
+let selected = null, layout = new Map(), down = false, view = { x: 0, y: 0, k: 1 };
 
 const fileOf = (id) => { let n = nodes.get(id); while (n && n.kind !== "file") n = nodes.get(n.parent); return n; };
 /** Outermost collapsed ancestor, which is what stands for a node on screen. */
@@ -133,7 +133,7 @@ function visibleEdges() {
   return [...merged.values()];
 }
 
-/** Layered layout: dependents on the left, their dependencies to the right. */
+/** Layered layout: dependents first, their dependencies after them. */
 function arrange(list, edges) {
   const ids = new Set(list.map((n) => n.id)), out = new Map(list.map((n) => [n.id, []]));
   for (const e of edges) if (ids.has(e.source) && ids.has(e.target)) out.get(e.source).push(e.target);
@@ -170,16 +170,26 @@ function arrange(list, edges) {
     columns.forEach((c) => settle(c, incoming));
     [...columns].reverse().forEach((c) => settle(c, out));
   }
+  // Layers run in the direction that leaves the nodes larger.
+  const candidates = [false, true].map((down) => {
+    const positions = place(columns, list.length, down);
+    return { down, positions, scale: viewFor(positions).k };
+  });
+  return candidates[1].scale > candidates[0].scale ? candidates[1] : candidates[0];
+}
+function place(layers, total, down) {
   const positions = new Map();
-  let x = 0;
-  for (const column of columns) {
-    // Long columns wrap, so unconnected nodes do not form one tall stack.
-    const rows = Math.max(12, Math.ceil(Math.sqrt(list.length) * 2.5));
-    column.forEach((id, i) => positions.set(id, {
-      x: x + Math.floor(i / rows) * (WIDTH + 24),
-      y: ((i % rows) - Math.min(column.length, rows) / 2) * (HEIGHT + GAP_Y),
-    }));
-    x += Math.ceil(column.length / rows) * (WIDTH + 24) - 24 + GAP_X;
+  // Long layers wrap, so unconnected nodes do not form one tall stack.
+  const most = down ? Math.max(4, Math.ceil(Math.sqrt(total))) : Math.max(12, Math.ceil(Math.sqrt(total) * 2.5));
+  const step = down ? HEIGHT + GAP_Y : WIDTH + 24, across = down ? WIDTH + 24 : HEIGHT + GAP_Y;
+  let start = 0;
+  for (const layer of layers) {
+    layer.forEach((id, i) => {
+      const along = start + Math.floor(i / most) * step;
+      const side = ((i % most) - Math.min(layer.length, most) / 2) * across;
+      positions.set(id, down ? { x: side, y: along } : { x: along, y: side });
+    });
+    start += Math.ceil(layer.length / most) * step + (down ? 46 : GAP_X - 24);
   }
   return positions;
 }
@@ -230,20 +240,24 @@ function draw(refit) {
     return draw(true);
   }
   const edges = visibleEdges();
-  layout = arrange(list, edges);
+  ({ positions: layout, down } = arrange(list, edges));
   const shown = selected && visibleId(selected), reach = dependents(), marking = reach.size > 0;
   const edgeLayer = $("edges"), nodeLayer = $("nodes");
   edgeLayer.replaceChildren();
   for (const e of edges) {
     const a = layout.get(e.source), b = layout.get(e.target);
     if (!a || !b) continue;
-    const forward = b.x > a.x;
-    const x1 = a.x + (forward ? WIDTH : 0), x2 = b.x + (forward ? 0 : WIDTH);
-    const y1 = a.y + HEIGHT / 2, y2 = b.y + HEIGHT / 2, bend = forward ? (x2 - x1) / 2 : -60;
+    const forward = down ? b.y > a.y : b.x > a.x;
+    // Along the layers first, then across; swapped below when they run down.
+    const [length, breadth] = down ? [HEIGHT, WIDTH] : [WIDTH, HEIGHT];
+    const [from, to] = down ? [[a.y, a.x], [b.y, b.x]] : [[a.x, a.y], [b.x, b.y]];
+    const u1 = from[0] + (forward ? length : 0), u2 = to[0] + (forward ? 0 : length);
+    const v1 = from[1] + breadth / 2, v2 = to[1] + breadth / 2, bend = forward ? (u2 - u1) / 2 : -60;
+    const point = (u, v) => (down ? `${v} ${u}` : `${u} ${v}`);
     const touches = e.source === shown || e.target === shown;
     const lit = (id) => id === shown || reach.has(id);
     const path = svg("path", {
-      d: `M${x1} ${y1}C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`, "marker-end": "url(#arrow)",
+      d: `M${point(u1, v1)}C${point(u1 + bend, v1)} ${point(u2 - bend, v2)} ${point(u2, v2)}`, "marker-end": "url(#arrow)",
       class: ["edge", e.soft && "soft", touches && "hot", marking && !(lit(e.source) && lit(e.target)) && "faded"]
         .filter(Boolean).join(" "),
     });
@@ -274,15 +288,15 @@ function draw(refit) {
 }
 
 function apply() { $("world").setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`); }
-function fit() {
-  const box = $("canvas").getBoundingClientRect(), points = [...layout.values()];
-  if (!points.length || !box.width) return;
+function viewFor(positions) {
+  const box = $("canvas").getBoundingClientRect(), points = [...positions.values()];
+  if (!points.length || !box.width) return { x: 0, y: 0, k: 1 };
   const x0 = Math.min(...points.map((p) => p.x)), x1 = Math.max(...points.map((p) => p.x)) + WIDTH;
   const y0 = Math.min(...points.map((p) => p.y)), y1 = Math.max(...points.map((p) => p.y)) + HEIGHT;
-  const k = Math.min(1.2, (box.width - 48) / (x1 - x0), (box.height - 48) / (y1 - y0));
-  view = { k, x: (box.width - (x0 + x1) * k) / 2, y: (box.height - (y0 + y1) * k) / 2 };
-  apply();
+  const k = Math.max(0.02, Math.min(1.2, (box.width - 48) / (x1 - x0), (box.height - 48) / (y1 - y0)));
+  return { k, x: (box.width - (x0 + x1) * k) / 2, y: (box.height - (y0 + y1) * k) / 2 };
 }
+function fit() { view = viewFor(layout); apply(); }
 function zoom(factor, cx, cy) {
   const k = Math.min(3, Math.max(0.05, view.k * factor));
   view = { k, x: cx - ((cx - view.x) * k) / view.k, y: cy - ((cy - view.y) * k) / view.k };
@@ -405,7 +419,7 @@ $("search").onchange = (e) => {
   if (hit) select(hit.id, true); else $("status").textContent = `Nothing matches "${e.target.value}".`;
 };
 $("title").textContent = data.name;
-addEventListener("resize", fit);
+addEventListener("resize", () => draw(true));
 const groups = [...nodes.values()].filter((n) => n.kind === "group");
 // Small repositories are more useful with their files visible right away.
 if (nodes.size && [...nodes.values()].filter((n) => n.kind === "file").length <= 40) groups.forEach((n) => expanded.add(n.id));

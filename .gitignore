@@ -10,3 +10,5 @@ out/
 test-results/
 playwright-report/
 apps/desktop/src-tauri/gen/
+apps/vscode/bin/
+apps/vscode/LICENSE

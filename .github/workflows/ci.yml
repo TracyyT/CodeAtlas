@@ -80,3 +80,28 @@ jobs:
         working-directory: apps/desktop/src-tauri
       - run: npx tauri build --no-bundle
         working-directory: apps/desktop
+
+  extension:
+    name: VS Code extension (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: npm ci
+      - run: cargo build --release --locked -p codeatlas-cli
+      - run: npm test -w apps/vscode
+      - name: Test in an isolated VS Code
+        if: runner.os != 'Linux'
+        run: npm run test:host -w apps/vscode
+      - name: Test in an isolated VS Code
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:host -w apps/vscode
+      - run: npm run package -w apps/vscode
