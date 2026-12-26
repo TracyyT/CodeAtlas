@@ -9,19 +9,19 @@ export function toCharacter(line: string, column: number): number {
 }
 
 /**
- * Turns locations of the engine into editor ranges. Create one per batch: it
- * keeps the files it has read.
+ * Turns locations of the engine into editor ranges in the analyzed folder.
+ * Create one per batch: it keeps the files it has read.
  */
 export class Locations {
-  readonly #root: string;
+  readonly #folder: string;
   readonly #lines = new Map<string, string[]>();
 
-  constructor(root: string) {
-    this.#root = root;
+  constructor(folder: string) {
+    this.#folder = folder;
   }
 
   uri(file: string): Uri {
-    return Uri.file(join(this.#root, ...file.split("/")));
+    return Uri.file(join(this.#folder, ...file.split("/")));
   }
 
   range({ file, range }: Location): Range {

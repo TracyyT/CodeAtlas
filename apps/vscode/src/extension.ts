@@ -1,4 +1,4 @@
-import type { Edge, Hit, Location, Overview } from "@codeatlas/shared-types";
+import type { Edge, Hit, Location } from "@codeatlas/shared-types";
 import { realpathSync } from "node:fs";
 import { relative, sep } from "node:path";
 import * as vscode from "vscode";
@@ -22,11 +22,11 @@ export function activate(context: vscode.ExtensionContext) {
   const session = new Session(context.extensionPath);
 
   async function openFile(file: string, line: number) {
-    const root = session.overview?.root;
+    const { folder } = session;
     // The page only knows analyzed files; anything else is ignored.
-    if (root === undefined || !(await session.call("files", null)).files.some((f) => f.path === file)) return;
+    if (folder === undefined || !(await session.call("files", null)).files.some((f) => f.path === file)) return;
     const position = new vscode.Position(line - 1, 0);
-    await vscode.window.showTextDocument(new Locations(root).uri(file), {
+    await vscode.window.showTextDocument(new Locations(folder).uri(file), {
       viewColumn: vscode.ViewColumn.One,
       selection: new vscode.Range(position, position),
     });
@@ -34,11 +34,11 @@ export function activate(context: vscode.ExtensionContext) {
   const panel = new GraphPanel(session, openFile);
 
   async function choose(title: string, items: Choice[]) {
-    const root = session.overview?.root;
+    const { folder } = session;
     const choice = await vscode.window.showQuickPick(items, { title, matchOnDescription: true, matchOnDetail: true });
     if (choice?.focus !== undefined) await panel.show(choice.focus);
-    if (!choice?.location || root === undefined) return;
-    const locations = new Locations(root);
+    if (!choice?.location || folder === undefined) return;
+    const locations = new Locations(folder);
     await vscode.window.showTextDocument(locations.uri(choice.location.file), { selection: locations.range(choice.location) });
   }
 
@@ -55,7 +55,7 @@ export function activate(context: vscode.ExtensionContext) {
   }
 
   /** The file in the active editor as the engine names it. */
-  function activeFile(overview: Overview, editor: vscode.TextEditor | undefined) {
+  function activeFile(folder: string, editor: vscode.TextEditor | undefined) {
     if (editor?.document.uri.scheme !== "file") throw new Hint("Open a source file first.");
     let path = editor.document.uri.fsPath;
     try {
@@ -63,13 +63,13 @@ export function activate(context: vscode.ExtensionContext) {
     } catch {
       // Not saved yet, which is reported below.
     }
-    const file = relative(realpathSync.native(overview.root), path).split(sep).join("/");
+    const file = relative(realpathSync.native(folder), path).split(sep).join("/");
     if (!file || file.startsWith("../")) throw new Hint("This file is outside the analyzed folder.");
     return { file, line: editor.selection.active.line + 1 };
   }
 
-  async function locate(editor: vscode.TextEditor | undefined, overview: Overview, wholeFile: boolean): Promise<Hit> {
-    const { file, line } = activeFile(overview, editor);
+  async function locate(editor: vscode.TextEditor | undefined, folder: string, wholeFile: boolean): Promise<Hit> {
+    const { file, line } = activeFile(folder, editor);
     if (editor?.document.isDirty) {
       void vscode.window.setStatusBarMessage("CodeAtlas uses the saved version of this file.", 5000);
     }
@@ -95,8 +95,9 @@ export function activate(context: vscode.ExtensionContext) {
 
     async showFileDependencies() {
       const editor = vscode.window.activeTextEditor;
-      const overview = await session.open(await pickFolder());
-      const { id } = await locate(editor, overview, true);
+      const folder = await pickFolder();
+      await session.open(folder);
+      const { id } = await locate(editor, folder, true);
       const { incoming, outgoing } = await session.call("inspect", { id });
       const row = (edge: Edge, end: "source" | "target"): Choice => ({
         label: edge[end],
@@ -115,8 +116,9 @@ export function activate(context: vscode.ExtensionContext) {
 
     async analyzeSymbolImpact() {
       const editor = vscode.window.activeTextEditor;
-      const overview = await session.open(await pickFolder());
-      const target = await locate(editor, overview, false);
+      const folder = await pickFolder();
+      await session.open(folder);
+      const target = await locate(editor, folder, false);
       const { report } = await session.call("impact", { target: target.id });
       const rows = (direct: boolean): Choice[] =>
         report.affected
