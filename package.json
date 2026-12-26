@@ -9,7 +9,7 @@
     "apps/vscode"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "types": "npm run generate -w packages/shared-types",
