@@ -1,0 +1,25 @@
+[package]
+name = "codeatlas-service"
+description = "Request interface of the CodeAtlas engine for interactive applications"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+codeatlas-analysis.workspace = true
+codeatlas-core.workspace = true
+codeatlas-graph.workspace = true
+codeatlas-index.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

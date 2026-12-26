@@ -321,6 +321,7 @@ dependencies = [
  "codeatlas-core",
  "codeatlas-graph",
  "codeatlas-index",
+ "codeatlas-service",
  "globset",
  "jsonschema",
  "schemars",
@@ -389,6 +390,22 @@ dependencies = [
  "tree-sitter-python",
  "tree-sitter-rust",
  "tree-sitter-typescript",
+]
+
+[[package]]
+name = "codeatlas-service"
+version = "0.1.0"
+dependencies = [
+ "codeatlas-analysis",
+ "codeatlas-core",
+ "codeatlas-graph",
+ "codeatlas-index",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tracing",
 ]
 
 [[package]]

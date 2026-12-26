@@ -82,6 +82,8 @@
 "use strict";
 const data = JSON.parse(document.getElementById("data").textContent);
 const editor = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : null;
+// Editors expose their theme as a class on the body.
+if (editor) document.documentElement.style.colorScheme = /vscode-(dark|high-contrast(?!-light))/.test(document.body.className) ? "dark" : "light";
 const $ = (id) => document.getElementById(id);
 const nodes = new Map(data.nodes.map((n) => [n.id, { ...n, children: [], in: [], out: [] }]));
 for (const n of nodes.values()) nodes.get(n.parent)?.children.push(n);
@@ -267,6 +269,7 @@ function draw(refit) {
   status.textContent = `${data.name}: ${list.length} nodes and ${edges.length} relationships shown. ` +
     "Arrows point to dependencies; dashed lines are inferred or ambiguous." +
     (data.truncated ? " Symbols are omitted because the repository is large." : "");
+  editor?.setState({ expanded: [...expanded], selected, impact: $("impact").checked });
   if (refit) fit();
 }
 
@@ -406,7 +409,16 @@ addEventListener("resize", fit);
 const groups = [...nodes.values()].filter((n) => n.kind === "group");
 // Small repositories are more useful with their files visible right away.
 if (nodes.size && [...nodes.values()].filter((n) => n.kind === "file").length <= 40) groups.forEach((n) => expanded.add(n.id));
-if (data.focus) { $("impact").checked = true; select(data.focus, true); } else { draw(true); inspect(); }
+const saved = editor?.getState();
+if (saved && (!data.focus || data.focus === saved.selected)) {
+  // The page is replaced after each analysis; keep what was open.
+  expanded.clear();
+  saved.expanded.filter((id) => nodes.has(id)).forEach((id) => expanded.add(id));
+  selected = nodes.has(saved.selected) ? saved.selected : null;
+  $("impact").checked = saved.impact;
+  draw(true);
+  inspect();
+} else if (data.focus) { $("impact").checked = true; select(data.focus, true); } else { draw(true); inspect(); }
 </script>
 </body>
 </html>

@@ -283,8 +283,17 @@ pub enum Command {
         #[arg(long)]
         clear: bool,
     },
+    /// Answer JSON requests on stdin, for editors and other applications
+    ///
+    /// One request per line; see docs/protocol.md. Nothing listens on the
+    /// network.
+    Serve,
     /// Print the JSON schema of the export format
-    Schema,
+    Schema {
+        /// Describe the messages of `serve` instead
+        #[arg(long)]
+        protocol: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

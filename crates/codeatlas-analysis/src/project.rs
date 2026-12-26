@@ -1,11 +1,13 @@
 use crate::git::{GitError, Repository, Revision};
-use crate::{Analysis, DiffReport, ImpactOptions};
-use codeatlas_core::{Config, ConfigError, RepoPath, config::CONFIG_FILE};
+use crate::{Analysis, DiagnosticKind, DiffReport, ImpactOptions};
+use codeatlas_core::{Config, ConfigError, Language, RepoPath, config::CONFIG_FILE};
 use codeatlas_graph::Links;
 use codeatlas_index::{
     CacheStatus, CancelToken, Delta, Index, IndexError, Indexer, Progress, RepositoryWatcher,
     Timings,
 };
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -30,12 +32,40 @@ impl ProjectError {
 
 type ProgressFn = Box<dyn Fn(Progress) + Send + Sync>;
 
+/// Personal preferences applied on top of the repository's configuration, for
+/// applications that must not write into the repository.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct ConfigOverrides {
+    /// Added to `analysis.exclude`.
+    pub exclude: Vec<String>,
+    /// Replaces `analysis.languages` unless empty.
+    pub languages: Vec<Language>,
+    /// Added to `diagnostics.disabled`.
+    pub disabled_diagnostics: Vec<DiagnosticKind>,
+}
+
+impl ConfigOverrides {
+    fn load(&self, root: &Path, file: Option<&Path>) -> Result<Config, ConfigError> {
+        let mut config = Config::load(root, file)?;
+        config.analysis.exclude.extend(self.exclude.iter().cloned());
+        if !self.languages.is_empty() {
+            config.analysis.languages.clone_from(&self.languages);
+        }
+        let disabled = self.disabled_diagnostics.iter().map(|k| k.id().to_owned());
+        config.diagnostics.disabled.extend(disabled);
+        config.validate()?;
+        Ok(config)
+    }
+}
+
 #[derive(Default)]
 pub struct OpenOptions {
     /// Configuration file to use instead of `codeatlas.toml` in the root.
     pub config_file: Option<PathBuf>,
     /// Directory for the persistent index. `None` keeps it in memory.
     pub cache_dir: Option<PathBuf>,
+    pub overrides: ConfigOverrides,
     pub cancel: CancelToken,
     pub progress: Option<ProgressFn>,
 }
@@ -57,6 +87,7 @@ pub struct UpdateSummary {
 pub struct Project {
     indexer: Indexer,
     config_file: Option<PathBuf>,
+    overrides: ConfigOverrides,
     analysis: Arc<Analysis>,
     summary: UpdateSummary,
 }
@@ -64,7 +95,9 @@ pub struct Project {
 impl Project {
     pub fn open(root: &Path, options: OpenOptions) -> Result<Self, ProjectError> {
         let started = Instant::now();
-        let config = Config::load(root, options.config_file.as_deref())?;
+        let config = options
+            .overrides
+            .load(root, options.config_file.as_deref())?;
         let mut indexer =
             Indexer::new(root, config.analysis.clone(), options.cache_dir.as_deref())?;
         if let Some(progress) = options.progress {
@@ -78,6 +111,7 @@ impl Project {
         Ok(Self {
             analysis: Arc::new(Analysis::new(config, index, links)?),
             config_file: options.config_file,
+            overrides: options.overrides,
             indexer,
             summary,
         })
@@ -110,7 +144,9 @@ impl Project {
     /// Rescans the repository, reusing everything that did not change.
     pub fn refresh(&mut self, cancel: &CancelToken) -> Result<&UpdateSummary, ProjectError> {
         let started = Instant::now();
-        let config = Config::load(self.root(), self.config_file.as_deref())?;
+        let config = self
+            .overrides
+            .load(self.root(), self.config_file.as_deref())?;
         let previous = self.analysis.clone();
         let config_changed = config != previous.config;
         if config_changed {
@@ -126,6 +162,20 @@ impl Project {
             }
         };
         self.install(config, index, delta, timings, started)?;
+        Ok(&self.summary)
+    }
+
+    /// Applies new preferences. The previous ones stay in effect on failure.
+    pub fn set_overrides(
+        &mut self,
+        overrides: ConfigOverrides,
+        cancel: &CancelToken,
+    ) -> Result<&UpdateSummary, ProjectError> {
+        let previous = std::mem::replace(&mut self.overrides, overrides);
+        if let Err(error) = self.refresh(cancel) {
+            self.overrides = previous;
+            return Err(error);
+        }
         Ok(&self.summary)
     }
 

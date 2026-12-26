@@ -23,7 +23,7 @@ pub use diff::{
 pub use git::{GitError, Repository, Revision};
 pub use impact::{Affected, ImpactGroup, ImpactLevel, ImpactOptions, ImpactReport, ImpactTarget};
 pub use metrics::{FileMetrics, FunctionRow};
-pub use project::{OpenOptions, Project, ProjectError, UpdateSummary};
+pub use project::{ConfigOverrides, OpenOptions, Project, ProjectError, UpdateSummary};
 pub use report::{
     AnalysisReport, CycleReport, FileRecord, GraphReport, LanguageStats, RepositoryInfo,
     SCHEMA_VERSION, SkippedRecord, Summary,

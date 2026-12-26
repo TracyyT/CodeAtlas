@@ -1,113 +1,14 @@
-//! `codeatlas visualize`: renders the graphs into one HTML file.
+//! `codeatlas visualize`: writes the graphs to one HTML file.
 
 use crate::args::PathArg;
 use crate::commands::select;
 use crate::{Outcome, Session};
 use anyhow::Context;
-use codeatlas_analysis::{Analysis, Project};
-use codeatlas_core::Resolution;
-use codeatlas_graph::{CodeGraph, EdgeKind, NodeId, NodeKind};
-use serde::Serialize;
+use codeatlas_analysis::Project;
+use codeatlas_service::render_page;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
-
-const TEMPLATE: &str = include_str!("../assets/viewer.html");
-
-/// Above this many symbols the page only contains files and groups.
-const MAX_SYMBOLS: usize = 20_000;
-
-#[derive(Serialize)]
-struct Data<'a> {
-    name: &'a str,
-    nodes: Vec<ViewNode<'a>>,
-    #[serde(rename = "fileEdges")]
-    file_edges: Vec<ViewEdge<'a>>,
-    #[serde(rename = "symbolEdges")]
-    symbol_edges: Vec<ViewEdge<'a>>,
-    truncated: bool,
-    focus: Option<NodeId>,
-}
-
-#[derive(Serialize)]
-struct ViewNode<'a> {
-    id: &'a str,
-    label: &'a str,
-    kind: NodeKind,
-    parent: Option<&'a str>,
-    file: Option<&'a str>,
-    line: Option<u32>,
-    signature: Option<&'a str>,
-    complexity: Option<u32>,
-    exported: bool,
-}
-
-#[derive(Serialize)]
-struct ViewEdge<'a> {
-    source: &'a str,
-    target: &'a str,
-    kind: EdgeKind,
-    resolution: Resolution,
-    explanation: Option<&'a str>,
-}
-
-fn nodes(graph: &CodeGraph) -> impl Iterator<Item = ViewNode<'_>> {
-    graph.nodes().iter().map(|n| ViewNode {
-        id: &n.id,
-        label: &n.label,
-        kind: n.kind,
-        parent: n.parent.as_deref(),
-        file: n.location.as_ref().map(|l| l.file.as_str()),
-        line: n.location.as_ref().map(|l| l.range.start.line),
-        signature: n.signature.as_deref(),
-        complexity: n.metrics.map(|m| m.cyclomatic),
-        exported: n.exported,
-    })
-}
-
-fn edges(graph: &CodeGraph) -> Vec<ViewEdge<'_>> {
-    graph
-        .edges()
-        .iter()
-        .map(|e| ViewEdge {
-            source: &e.source,
-            target: &e.target,
-            kind: e.kind,
-            resolution: e.resolution,
-            explanation: e.explanation.as_deref(),
-        })
-        .collect()
-}
-
-fn render(
-    analysis: &Analysis,
-    name: &str,
-    focus: Option<NodeId>,
-    nonce: &str,
-) -> anyhow::Result<String> {
-    let symbols = analysis.symbols();
-    let truncated = symbols.nodes().len() > MAX_SYMBOLS;
-    let detail = if truncated { analysis.files() } else { symbols };
-    let data = Data {
-        name,
-        nodes: nodes(analysis.architecture())
-            .chain(nodes(detail))
-            .collect(),
-        file_edges: edges(analysis.files()),
-        symbol_edges: if truncated {
-            Vec::new()
-        } else {
-            edges(symbols)
-        },
-        truncated,
-        focus: focus.filter(|f| detail.contains(f)),
-    };
-    // `<` could close the script element early, so it never appears verbatim.
-    let json = serde_json::to_string(&data)?.replace('<', "\\u003c");
-    Ok(TEMPLATE
-        .replace("__NONCE__", nonce)
-        .replacen("__DATA__", &json, 1))
-}
 
 pub fn visualize(
     session: &Session,
@@ -123,7 +24,7 @@ pub fn visualize(
         .transpose()?
         .map(|s| s.id);
     let nonce = nonce.unwrap_or_else(fresh_nonce);
-    let page = render(project.analysis(), &project.name(), focus, &nonce)?;
+    let page = render_page(project.analysis(), &project.name(), focus, &nonce)?;
     if output == Some(Path::new("-")) {
         return Ok(page.into());
     }
