@@ -1,4 +1,4 @@
-use codeatlas_core::RepoPath;
+use codeatlas_core::{RepoPath, without_verbatim_prefix};
 use codeatlas_index::CancelToken;
 use codeatlas_service::protocol::Request;
 use codeatlas_service::{Service, ServiceError};
@@ -129,11 +129,10 @@ pub fn open_in_editor(
 
 /// `vscode://file/<path>:<line>` with the path escaped.
 fn editor_url(path: &Path, line: u32) -> Option<String> {
-    let path = path.to_str()?.replace('\\', "/");
-    // Canonical Windows paths carry a prefix that editors do not accept.
-    let path = path.strip_prefix("//?/").unwrap_or(&path);
+    // Editors do not accept the prefix of canonical Windows paths.
+    let path = without_verbatim_prefix(path).to_str()?.replace('\\', "/");
     let mut url = Url::parse("vscode://file/").ok()?;
-    url.set_path(path);
+    url.set_path(&path);
     Some(format!("{url}:{line}"))
 }
 
@@ -149,5 +148,9 @@ mod tests {
             "vscode://file/a%20b/c%23d%3F.ts:3"
         );
         assert_eq!(url(r"\\?\C:\x\y.ts").unwrap(), "vscode://file/C:/x/y.ts:3");
+        assert_eq!(
+            url(r"\\?\UNC\server\share\y.ts").unwrap(),
+            "vscode://file//server/share/y.ts:3"
+        );
     }
 }

@@ -77,6 +77,25 @@ fn has_edge(view: &Value, source: &str, target: &str) -> bool {
         .any(|e| e["source"] == source && e["target"] == target)
 }
 
+/// Canonical paths on Windows have a prefix that means nothing to users.
+#[test]
+fn folders_are_shown_in_their_usual_form() {
+    let dir = TempDir::new().unwrap();
+    write(dir.path(), &[("codeatlas.toml", ""), ("a.ts", "")]);
+    let overview = Client::open(dir.path()).ok("overview", Value::Null);
+    for (field, path) in [
+        ("root", dir.path().to_path_buf()),
+        ("config_file", dir.path().join("codeatlas.toml")),
+    ] {
+        let shown = overview[field].as_str().unwrap();
+        assert!(!shown.starts_with(r"\\?\"), "{shown}");
+        assert_eq!(
+            Path::new(shown).canonicalize().unwrap(),
+            path.canonicalize().unwrap()
+        );
+    }
+}
+
 #[test]
 fn requests_need_an_open_repository() {
     let client = Client::new();

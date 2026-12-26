@@ -32,8 +32,6 @@
   code on all three, but creates no installers.
 - Development happened on macOS 27.2 with Apple silicon. The finished desktop
   application has not been opened on Linux or Windows.
-- On Windows, the engine reports the repository folder in its extended form, such
-  as `\\?\C:\work`.
 - Before binaries are distributed, the license texts of all bundled packages
   have to be collected. `THIRD_PARTY_NOTICES.md` covers only the one with special
   terms.

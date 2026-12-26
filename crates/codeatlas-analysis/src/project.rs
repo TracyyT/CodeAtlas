@@ -1,6 +1,8 @@
 use crate::git::{GitError, Repository, Revision};
 use crate::{Analysis, DiagnosticKind, DiffReport, ImpactOptions};
-use codeatlas_core::{Config, ConfigError, Language, RepoPath, config::CONFIG_FILE};
+use codeatlas_core::{
+    Config, ConfigError, Language, RepoPath, config::CONFIG_FILE, without_verbatim_prefix,
+};
 use codeatlas_graph::Links;
 use codeatlas_index::{
     CacheStatus, CancelToken, Delta, Index, IndexError, Indexer, Progress, RepositoryWatcher,
@@ -123,7 +125,7 @@ impl Project {
 
     pub fn name(&self) -> String {
         self.root().file_name().map_or_else(
-            || self.root().display().to_string(),
+            || without_verbatim_prefix(self.root()).display().to_string(),
             |n| n.to_string_lossy().into_owned(),
         )
     }

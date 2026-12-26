@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::borrow::Borrow;
 use std::fmt;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 /// A normalized, `/`-separated path relative to the repository root.
@@ -53,7 +53,7 @@ impl RepoPath {
     }
 
     /// Joins onto a filesystem root using the platform separator.
-    pub fn to_fs(&self, root: &Path) -> std::path::PathBuf {
+    pub fn to_fs(&self, root: &Path) -> PathBuf {
         let mut out = root.to_path_buf();
         out.extend(self.0.split('/'));
         out
@@ -75,6 +75,24 @@ pub fn normalize_join(base: &str, relative: &str) -> Option<String> {
         }
     }
     Some(parts.join("/"))
+}
+
+/// The usual form of a canonical Windows path: `C:\work` for `\\?\C:\work`, and
+/// `\\server\share` for `\\?\UNC\server\share`. Other paths are unchanged.
+///
+/// Use it to show a path or to pass it to another program. Access to files and
+/// checks for containment need the canonical form.
+pub fn without_verbatim_prefix(path: &Path) -> PathBuf {
+    let Some(rest) = path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) else {
+        return path.to_path_buf();
+    };
+    if let Some(share) = rest.strip_prefix(r"UNC\") {
+        PathBuf::from(format!(r"\\{share}"))
+    } else if rest.as_bytes().get(1) == Some(&b':') {
+        PathBuf::from(rest)
+    } else {
+        path.to_path_buf()
+    }
 }
 
 impl TryFrom<String> for RepoPath {
@@ -121,6 +139,20 @@ mod tests {
         );
         assert_eq!(normalize_join("src/a", "../b/c"), Some("src/b/c".into()));
         assert_eq!(normalize_join("src", ".."), Some(String::new()));
+    }
+
+    #[test]
+    fn verbatim_paths_get_their_usual_form() {
+        for (path, expected) in [
+            (r"\\?\C:\work", r"C:\work"),
+            (r"\\?\UNC\server\share\a", r"\\server\share\a"),
+            (r"\\?\Volume{1}\a", r"\\?\Volume{1}\a"),
+            (r"C:\work", r"C:\work"),
+            ("/work", "/work"),
+        ] {
+            let plain = without_verbatim_prefix(Path::new(path));
+            assert_eq!(plain.to_str(), Some(expected));
+        }
     }
 
     #[test]
