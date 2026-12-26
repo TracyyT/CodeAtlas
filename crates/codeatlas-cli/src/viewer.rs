@@ -149,6 +149,8 @@ fn fresh_nonce() -> String {
 /// into a directory that other users cannot read.
 fn temporary_file(project: &Project) -> anyhow::Result<PathBuf> {
     let directory = std::env::temp_dir().join(format!("codeatlas-{}", fresh_nonce()));
+    // Only Unix changes the builder before using it.
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
