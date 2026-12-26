@@ -44,6 +44,15 @@ impl Revision {
     }
 }
 
+/// Canonical Windows paths look like `\\?\C:\work`, which Git may refuse as
+/// its working directory. Other verbatim paths have no shorter form.
+fn without_verbatim_prefix(path: &Path) -> PathBuf {
+    path.to_str()
+        .and_then(|p| p.strip_prefix(r"\\?\"))
+        .filter(|p| p.as_bytes().get(1) == Some(&b':'))
+        .map_or_else(|| path.to_path_buf(), PathBuf::from)
+}
+
 pub struct Repository {
     root: PathBuf,
 }
@@ -53,7 +62,7 @@ impl Repository {
     /// revision is read.
     pub fn open(root: &Path) -> Result<Self, GitError> {
         let repository = Self {
-            root: root.to_path_buf(),
+            root: without_verbatim_prefix(root),
         };
         match repository.run(["rev-parse", "--is-inside-work-tree"]) {
             Ok(output) if output.trim_ascii() == b"true" => Ok(repository),
@@ -230,5 +239,19 @@ impl Repository {
             .lines()
             .map(str::to_owned)
             .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verbatim_drive_paths_are_shortened() {
+        let plain = |p: &str| without_verbatim_prefix(Path::new(p));
+        assert_eq!(plain(r"\\?\C:\work"), Path::new(r"C:\work"));
+        for same in [r"\\?\UNC\server\share", r"C:\work", "/work"] {
+            assert_eq!(plain(same), Path::new(same));
+        }
     }
 }

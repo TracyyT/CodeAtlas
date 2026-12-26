@@ -152,8 +152,11 @@ fn staged_and_working_tree_states_are_distinct() {
 
 #[test]
 fn deleted_files_and_unusual_names() {
+    // Windows does not allow quotes in file names.
+    let name = if cfg!(windows) { "ü 'q'" } else { "ü \"q\"" };
+    let unusual = format!("dir with space/{name}.ts");
     let repo = GitRepo::new(&[
-        ("dir with space/ü \"q\".ts", "export const a = 1;"),
+        (unusual.as_str(), "export const a = 1;"),
         ("gone.ts", "export const g = 1;"),
         ("use.ts", "import { g } from './gone'; export const u = g;"),
     ]);
@@ -166,12 +169,7 @@ fn deleted_files_and_unusual_names() {
     let base = open(repo.path())
         .analyze_revision(&commit("HEAD~1"), &CancelToken::default())
         .unwrap();
-    assert!(
-        base.index
-            .files
-            .keys()
-            .any(|p| p.as_str().contains("ü \"q\""))
-    );
+    assert!(base.index.files.keys().any(|p| p.as_str() == unusual));
 }
 
 #[test]
