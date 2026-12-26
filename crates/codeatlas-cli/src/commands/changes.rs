@@ -6,7 +6,7 @@ use codeatlas_analysis::{
     Affected, Change, DiffReport, FileStatus, ImpactLevel, ImpactReport, ImpactTarget, Revision,
     Severity,
 };
-use codeatlas_core::{Resolution, SymbolKind};
+use codeatlas_core::{Resolution, SymbolKind, without_verbatim_prefix};
 use codeatlas_graph::NodeKind;
 use codeatlas_index::CancelToken;
 use serde::Serialize;
@@ -285,7 +285,7 @@ pub fn watch(session: &Session, path: &PathArg, format: Format) -> anyhow::Resul
     let mut watcher = project.watch()?;
     session.note(&format!(
         "Watching {} ({}). Press Ctrl+C to stop.",
-        project.root().display(),
+        without_verbatim_prefix(project.root()).display(),
         count(project.analysis().index.files.len(), "file", "files")
     ));
     loop {

@@ -2,7 +2,7 @@ use crate::CancelToken;
 use crate::cache::{CacheStatus, ContentHash, FactStore, cache_file};
 use crate::scan::{PathFilter, SkippedFile, check_content, is_manifest, read_limited, scan};
 use codeatlas_core::config::AnalysisConfig;
-use codeatlas_core::{ConfigError, FileFacts, Language, RepoPath};
+use codeatlas_core::{ConfigError, FileFacts, Language, RepoPath, without_verbatim_prefix};
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -141,7 +141,9 @@ impl Indexer {
             source,
         })?;
         if !root.is_dir() {
-            return Err(IndexError::NotADirectory(root.display().to_string()));
+            return Err(IndexError::NotADirectory(
+                without_verbatim_prefix(&root).display().to_string(),
+            ));
         }
         let cache_path = cache_dir.map(|dir| cache_file(dir, &root));
         let (store, cache_status) = match &cache_path {

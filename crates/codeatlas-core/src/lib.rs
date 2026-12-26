@@ -15,5 +15,5 @@ pub use facts::{
     ReferenceFact, ReferenceKind, Root, SymbolFact, TypeFact, TypeRef,
 };
 pub use language::Language;
-pub use path::{RepoPath, normalize_join};
+pub use path::{RepoPath, normalize_join, without_verbatim_prefix};
 pub use symbol::{FunctionMetrics, Position, Resolution, SourceRange, SymbolKind, Visibility};

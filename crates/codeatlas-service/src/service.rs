@@ -9,7 +9,7 @@ use crate::view::graph_view;
 use codeatlas_analysis::{
     Analysis, OpenOptions, Project, ProjectError, SelectError, UpdateSummary,
 };
-use codeatlas_core::{ConfigError, RepoPath};
+use codeatlas_core::{ConfigError, RepoPath, without_verbatim_prefix};
 use codeatlas_index::{CancelToken, Progress, cache_info, clear_cache};
 use serde::Serialize;
 use serde_json::Value;
@@ -325,7 +325,9 @@ impl Service {
         most_complex.truncate(TOP);
         json(&Overview {
             name: snapshot.name.clone(),
-            root: snapshot.root.display().to_string(),
+            root: without_verbatim_prefix(&snapshot.root)
+                .display()
+                .to_string(),
             summary: analysis.summary(),
             generation: snapshot.generation,
             analyzed_at: snapshot.analyzed_at,
@@ -337,7 +339,7 @@ impl Service {
             config_file: snapshot
                 .config_file
                 .as_ref()
-                .map(|p| p.display().to_string()),
+                .map(|p| without_verbatim_prefix(p).display().to_string()),
             most_connected,
             most_complex,
         })

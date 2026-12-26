@@ -329,6 +329,7 @@ fn watch_reports_each_change() {
         .read_line(&mut note)
         .unwrap();
     assert!(note.contains("Watching"), "{note}");
+    assert!(!note.contains(r"\\?\"), "{note}");
 
     let (send, receive) = std::sync::mpsc::channel();
     let stdout = child.stdout.take().unwrap();

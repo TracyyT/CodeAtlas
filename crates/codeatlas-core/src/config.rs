@@ -1,5 +1,6 @@
 //! `codeatlas.toml` parsing and validation.
 
+use crate::without_verbatim_prefix;
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -164,13 +165,14 @@ impl Config {
     /// default file yields the default configuration.
     pub fn load(root: &Path, explicit: Option<&Path>) -> Result<Self, ConfigError> {
         let path = explicit.map_or_else(|| root.join(CONFIG_FILE), Path::to_path_buf);
+        let shown = || without_verbatim_prefix(&path).display().to_string();
         match std::fs::read_to_string(&path) {
-            Ok(text) => Self::from_toml(&text, &path.display().to_string()),
+            Ok(text) => Self::from_toml(&text, &shown()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound && explicit.is_none() => {
                 Ok(Self::default())
             }
             Err(source) => Err(ConfigError::Read {
-                path: path.display().to_string(),
+                path: shown(),
                 source,
             }),
         }
