@@ -115,6 +115,10 @@ export async function run() {
   await vscode.workspace
     .getConfiguration("codeatlas")
     .update("enginePath", process.env["CODEATLAS_TEST_ENGINE"], vscode.ConfigurationTarget.Global);
+  // Lists would otherwise close when another window takes the focus.
+  await vscode.workspace
+    .getConfiguration("workbench.quickOpen")
+    .update("closeOnFocusLost", false, vscode.ConfigurationTarget.Global);
   let failed = 0;
   for (const [name, test] of Object.entries(tests)) {
     try {

@@ -36,6 +36,14 @@ export class Session implements vscode.Disposable {
     return this.#overview;
   }
 
+  /**
+   * The analyzed folder as the editor names it. The engine reports a resolved
+   * path instead, which the editor would treat as a different place.
+   */
+  get folder() {
+    return this.#folder;
+  }
+
   #program(): string {
     const chosen = settings().get<string>("enginePath");
     if (chosen) return chosen;
@@ -130,13 +138,13 @@ export class Session implements vscode.Disposable {
   }
 
   async showProblems() {
-    const root = this.#overview?.root;
-    if (root === undefined || !settings().get<boolean>("diagnostics")) {
+    const folder = this.#folder;
+    if (folder === undefined || !settings().get<boolean>("diagnostics")) {
       this.#problems.clear();
       return;
     }
     const { diagnostics } = await this.call("diagnostics", null);
-    const locations = new Locations(root);
+    const locations = new Locations(folder);
     const byFile = new Map<string, vscode.Diagnostic[]>();
     for (const diagnostic of diagnostics) {
       const { file } = diagnostic.location;
