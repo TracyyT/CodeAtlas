@@ -162,8 +162,9 @@ reflection, dependency injection, or values of unknown type, so an empty impact
 result is not proof that a change is safe. The full list is in
 [Known limitations](docs/limitations.md).
 
-So far, everything was built and tested on macOS with Apple silicon only. The CI
-configuration covers Linux and Windows, but those results are still to come.
+CI builds and tests the engine, the command line, and the VS Code extension on
+Linux, macOS, and Windows. It also builds the desktop application on all three,
+but so far the finished application has been opened only on macOS.
 
 ## Documentation
 
