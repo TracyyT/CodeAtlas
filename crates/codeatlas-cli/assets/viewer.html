@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-__NONCE__'">
+<title>CodeAtlas</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f6f3ee, #1e1c1a);
+    --panel: light-dark(#fdfbf8, #262421);
+    --line: light-dark(#d9d2c7, #3d3935);
+    --text: light-dark(#2b2826, #ebe5dc);
+    --muted: light-dark(#6b635a, #a89f93);
+    --accent: light-dark(#7a5638, #cda27c);
+    --direct: light-dark(#a13d20, #ee9273);
+    --indirect: light-dark(#80600c, #d9b45c);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr auto / 1fr 320px;
+    background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, sans-serif; }
+  header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 14px; margin: 0 8px 0 0; }
+  h2 { font-size: 14px; margin: 0; overflow-wrap: anywhere; }
+  h3 { font-size: 12px; margin: 16px 0 4px; color: var(--muted); font-weight: 600; }
+  input[type=search] { width: 220px; }
+  input, button { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 3px; padding: 3px 8px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  main { min-width: 0; min-height: 0; position: relative; }
+  aside { border-left: 1px solid var(--line); background: var(--panel); padding: 12px; overflow: auto; }
+  footer { grid-column: 1 / -1; padding: 4px 12px; border-top: 1px solid var(--line);
+    background: var(--panel); color: var(--muted); }
+  .node { cursor: pointer; outline: none; }
+  .node rect { fill: var(--panel); stroke: var(--line); }
+  .node text { fill: var(--text); font: 12px var(--mono); }
+  .node .sub { fill: var(--muted); font-size: 10px; }
+  .node.group rect { stroke-width: 2; }
+  .node:focus-visible rect, .node.selected rect { stroke: var(--accent); stroke-width: 3; }
+  .node.direct rect { stroke: var(--direct); stroke-width: 2.5; }
+  .node.indirect rect { stroke: var(--indirect); stroke-width: 2; stroke-dasharray: 5 3; }
+  .node.faded, .edge.faded { opacity: .22; }
+  .edge { fill: none; stroke: var(--muted); stroke-width: 1.1; }
+  .edge.soft { stroke-dasharray: 4 3; }
+  .edge.hot { stroke: var(--accent); stroke-width: 2; }
+  .links { list-style: none; margin: 0; padding: 0; }
+  .links button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 4px;
+    font: 12px var(--mono); overflow-wrap: anywhere; }
+  .links button:hover { background: var(--bg); }
+  .meta { color: var(--muted); overflow-wrap: anywhere; }
+  .signature { font: 12px var(--mono); background: var(--bg); border: 1px solid var(--line); padding: 6px;
+    overflow-wrap: anywhere; margin-top: 8px; }
+  .row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  @media (max-width: 720px) { body { grid-template: auto 1fr 40vh auto / 1fr; }
+    aside { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <input id="search" type="search" placeholder="Find a file or symbol" aria-label="Find a file or symbol" list="names">
+  <datalist id="names"></datalist>
+  <button id="fit" type="button">Fit</button>
+  <button id="groups" type="button">Show directories</button>
+  <button id="files" type="button">Show files</button>
+  <label><input id="impact" type="checkbox"> Highlight dependents</label>
+</header>
+<main><svg id="canvas" role="group" aria-label="Dependency graph">
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+    <path d="M0 0 8 4 0 8z" fill="context-stroke"/></marker></defs>
+  <g id="world"><g id="edges"></g><g id="nodes"></g></g></svg></main>
+<aside id="inspector" aria-live="polite"></aside>
+<footer id="status"></footer>
+<script type="application/json" id="data">__DATA__</script>
+<script nonce="__NONCE__">
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const editor = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : null;
+const $ = (id) => document.getElementById(id);
+const nodes = new Map(data.nodes.map((n) => [n.id, { ...n, children: [], in: [], out: [] }]));
+for (const n of nodes.values()) nodes.get(n.parent)?.children.push(n);
+const connect = (edges, level) => edges.forEach((e) => {
+  const edge = { ...e, level };
+  nodes.get(e.source)?.out.push(edge);
+  nodes.get(e.target)?.in.push(edge);
+  return edge;
+});
+connect(data.fileEdges, "file");
+connect(data.symbolEdges, "symbol");
+
+const LIMIT = 400, WIDTH = 210, HEIGHT = 40, GAP_X = 110, GAP_Y = 14;
+const expanded = new Set();
+let selected = null, layout = new Map(), view = { x: 0, y: 0, k: 1 };
+
+const fileOf = (id) => { let n = nodes.get(id); while (n && n.kind !== "file") n = nodes.get(n.parent); return n; };
+/** Outermost collapsed ancestor, which is what stands for a node on screen. */
+function visibleId(id) {
+  const chain = [];
+  for (let n = nodes.get(id); n; n = nodes.get(n.parent)) chain.unshift(n);
+  return (chain.find((n) => !expanded.has(n.id)) ?? chain[chain.length - 1])?.id;
+}
+function visibleNodes() {
+  const out = [];
+  const walk = (n) => {
+    if (!expanded.has(n.id)) { out.push(n); return; }
+    // Module-level code belongs to the file, so an open file stays visible.
+    if (n.kind !== "group") out.push(n);
+    n.children.forEach(walk);
+  };
+  for (const n of nodes.values()) if (!n.parent) walk(n);
+  return out;
+}
+function visibleEdges() {
+  const merged = new Map();
+  const add = (e, soft) => {
+    const s = visibleId(e.source), t = visibleId(e.target);
+    if (!s || !t || s === t) return;
+    const key = s + "\n" + t, known = merged.get(key);
+    if (known) { known.count += 1; known.soft &&= soft; known.kinds.add(e.kind); }
+    else merged.set(key, { source: s, target: t, soft, count: 1, kinds: new Set([e.kind]) });
+  };
+  const open = (id) => expanded.has(fileOf(id)?.id);
+  for (const e of data.fileEdges) if (!open(e.source) && !open(e.target)) add(e, e.resolution !== "resolved");
+  for (const e of data.symbolEdges) if (open(e.source) || open(e.target)) add(e, e.resolution !== "resolved");
+  return [...merged.values()];
+}
+
+/** Layered layout: dependents on the left, their dependencies to the right. */
+function arrange(list, edges) {
+  const ids = new Set(list.map((n) => n.id)), out = new Map(list.map((n) => [n.id, []]));
+  for (const e of edges) if (ids.has(e.source) && ids.has(e.target)) out.get(e.source).push(e.target);
+  const state = new Map(), order = [], back = new Set();
+  for (const root of ids) {
+    if (state.has(root)) continue;
+    const stack = [[root, 0]];
+    state.set(root, 1);
+    while (stack.length) {
+      const top = stack[stack.length - 1], next = out.get(top[0])[top[1]++];
+      if (next === undefined) { state.set(top[0], 2); order.push(top[0]); stack.pop(); }
+      else if (!state.has(next)) { state.set(next, 1); stack.push([next, 0]); }
+      else if (state.get(next) === 1) back.add(top[0] + "\n" + next);
+    }
+  }
+  order.reverse();
+  const layer = new Map(order.map((id) => [id, 0]));
+  for (const id of order) for (const t of out.get(id))
+    if (!back.has(id + "\n" + t)) layer.set(t, Math.max(layer.get(t), layer.get(id) + 1));
+  const columns = [];
+  for (const id of order) (columns[layer.get(id)] ??= []).push(id);
+  const rank = new Map();
+  columns.forEach((c) => c.forEach((id, i) => rank.set(id, i)));
+  const incoming = new Map(order.map((id) => [id, []]));
+  for (const [s, targets] of out) for (const t of targets) incoming.get(t).push(s);
+  const settle = (column, neighbours) => {
+    const weight = new Map(column.map((id) => {
+      const near = neighbours.get(id);
+      return [id, near.length ? near.reduce((sum, n) => sum + rank.get(n), 0) / near.length : rank.get(id)];
+    }));
+    column.sort((a, b) => weight.get(a) - weight.get(b)).forEach((id, i) => rank.set(id, i));
+  };
+  for (let pass = 0; pass < 4; pass++) {
+    columns.forEach((c) => settle(c, incoming));
+    [...columns].reverse().forEach((c) => settle(c, out));
+  }
+  const positions = new Map();
+  let x = 0;
+  for (const column of columns) {
+    // Long columns wrap, so unconnected nodes do not form one tall stack.
+    const rows = Math.max(12, Math.ceil(Math.sqrt(list.length) * 2.5));
+    column.forEach((id, i) => positions.set(id, {
+      x: x + Math.floor(i / rows) * (WIDTH + 24),
+      y: ((i % rows) - Math.min(column.length, rows) / 2) * (HEIGHT + GAP_Y),
+    }));
+    x += Math.ceil(column.length / rows) * (WIDTH + 24) - 24 + GAP_X;
+  }
+  return positions;
+}
+
+const svg = (tag, attributes = {}, text) => {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, v);
+  if (text !== undefined) el.textContent = text;
+  return el;
+};
+const html = (tag, className, text) => {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+};
+const clip = (text, n) => (text.length > n ? "…" + text.slice(1 - n) : text);
+
+/** Distance of every component that depends on the selection. */
+function dependents() {
+  const distance = new Map();
+  if (!selected || !$("impact").checked) return distance;
+  const start = nodes.get(selected), inside = [];
+  const collect = (n) => { inside.push(n); n.children.forEach(collect); };
+  collect(start);
+  const level = start.kind === "file" || start.kind === "group" ? "file" : "symbol";
+  const seen = new Set(inside.map((n) => n.id));
+  let frontier = [...seen];
+  for (let depth = 1; frontier.length; depth++) {
+    const next = [];
+    for (const id of frontier) for (const e of nodes.get(id).in) {
+      if (e.level !== level || seen.has(e.source)) continue;
+      seen.add(e.source);
+      next.push(e.source);
+      const shown = visibleId(e.source);
+      if (shown !== visibleId(selected) && !distance.has(shown)) distance.set(shown, depth);
+    }
+    frontier = next;
+  }
+  return distance;
+}
+
+function draw(refit) {
+  const list = visibleNodes(), status = $("status");
+  if (list.length > LIMIT) {
+    status.textContent = `${list.length} nodes are too many to draw. Showing directories; open one to see more.`;
+    expanded.clear();
+    return draw(true);
+  }
+  const edges = visibleEdges();
+  layout = arrange(list, edges);
+  const shown = selected && visibleId(selected), reach = dependents(), marking = reach.size > 0;
+  const edgeLayer = $("edges"), nodeLayer = $("nodes");
+  edgeLayer.replaceChildren();
+  for (const e of edges) {
+    const a = layout.get(e.source), b = layout.get(e.target);
+    if (!a || !b) continue;
+    const forward = b.x > a.x;
+    const x1 = a.x + (forward ? WIDTH : 0), x2 = b.x + (forward ? 0 : WIDTH);
+    const y1 = a.y + HEIGHT / 2, y2 = b.y + HEIGHT / 2, bend = forward ? (x2 - x1) / 2 : -60;
+    const touches = e.source === shown || e.target === shown;
+    const lit = (id) => id === shown || reach.has(id);
+    const path = svg("path", {
+      d: `M${x1} ${y1}C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`, "marker-end": "url(#arrow)",
+      class: ["edge", e.soft && "soft", touches && "hot", marking && !(lit(e.source) && lit(e.target)) && "faded"]
+        .filter(Boolean).join(" "),
+    });
+    path.append(svg("title", {}, `${e.source} → ${e.target}\n${[...e.kinds].join(", ")} (${e.count})`));
+    edgeLayer.append(path);
+  }
+  const focusedId = document.activeElement?.dataset?.id;
+  nodeLayer.replaceChildren();
+  for (const n of list) {
+    const at = layout.get(n.id), depth = reach.get(n.id);
+    const state = n.id === shown ? "selected" : depth === 1 ? "direct" : depth ? "indirect" : marking ? "faded" : "";
+    const note = depth ? (depth === 1 ? "direct dependent" : `indirect, ${depth} hops`) :
+      n.kind === "group" ? `${n.children.length} files` : n.kind === "file" ? n.parent.slice(6) : n.kind;
+    const g = svg("g", { class: `node ${n.kind === "group" ? "group" : ""} ${state}`, tabindex: 0, role: "button",
+      transform: `translate(${at.x} ${at.y})`, "aria-label": `${n.kind} ${n.label}, ${note}` });
+    g.dataset.id = n.id;
+    g.append(svg("rect", { width: WIDTH, height: HEIGHT, rx: 3 }),
+      svg("text", { x: 10, y: 17 }, clip(n.label, 26)), svg("text", { x: 10, y: 32, class: "sub" }, clip(note, 34)),
+      svg("title", {}, `${n.id}\nDouble-click to ${expanded.has(n.id) ? "close" : "open"}`));
+    nodeLayer.append(g);
+    if (focusedId === n.id) g.focus();
+  }
+  status.textContent = `${data.name}: ${list.length} nodes and ${edges.length} relationships shown. ` +
+    "Arrows point to dependencies; dashed lines are inferred or ambiguous." +
+    (data.truncated ? " Symbols are omitted because the repository is large." : "");
+  if (refit) fit();
+}
+
+function apply() { $("world").setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`); }
+function fit() {
+  const box = $("canvas").getBoundingClientRect(), points = [...layout.values()];
+  if (!points.length || !box.width) return;
+  const x0 = Math.min(...points.map((p) => p.x)), x1 = Math.max(...points.map((p) => p.x)) + WIDTH;
+  const y0 = Math.min(...points.map((p) => p.y)), y1 = Math.max(...points.map((p) => p.y)) + HEIGHT;
+  const k = Math.min(1.2, (box.width - 48) / (x1 - x0), (box.height - 48) / (y1 - y0));
+  view = { k, x: (box.width - (x0 + x1) * k) / 2, y: (box.height - (y0 + y1) * k) / 2 };
+  apply();
+}
+function zoom(factor, cx, cy) {
+  const k = Math.min(3, Math.max(0.05, view.k * factor));
+  view = { k, x: cx - ((cx - view.x) * k) / view.k, y: cy - ((cy - view.y) * k) / view.k };
+  apply();
+}
+
+function open(node) {
+  if (editor) editor.postMessage({ type: "open", file: node.file, line: node.line });
+}
+function select(id, reveal) {
+  if (!nodes.has(id)) return;
+  selected = id;
+  if (reveal) for (let n = nodes.get(nodes.get(id).parent); n; n = nodes.get(n.parent)) expanded.add(n.id);
+  draw(reveal);
+  inspect();
+}
+function toggle(id) {
+  const n = nodes.get(id);
+  if (!n) return;
+  if (expanded.has(id)) expanded.delete(id);
+  else if (n.children.length) expanded.add(id);
+  draw(true);
+  inspect();
+}
+function inspect() {
+  const panel = $("inspector");
+  panel.replaceChildren();
+  const n = nodes.get(selected);
+  if (!n) {
+    panel.append(html("h2", "", "Nothing selected"),
+      html("p", "meta", "Select a node to see its relationships. Double-click or press Enter twice to open a directory or file."));
+    return;
+  }
+  panel.append(html("h2", "", n.label), html("div", "meta", n.kind + (n.exported ? ", exported" : "")));
+  if (n.file) panel.append(html("div", "meta", `${n.file}:${n.line}`));
+  if (n.signature) panel.append(html("div", "signature", n.signature));
+  if (n.complexity) panel.append(html("div", "meta", `Cyclomatic complexity ${n.complexity}`));
+  const row = html("div", "row");
+  const button = (label, action) => { const b = html("button", "", label); b.type = "button"; b.onclick = action; row.append(b); };
+  if (n.children.length) button(expanded.has(n.id) ? "Close" : "Open", () => toggle(n.id));
+  if (expanded.has(n.parent)) button("Close parent", () => { expanded.delete(n.parent); select(n.parent); });
+  if (editor && n.file) button("Go to source", () => open(n));
+  panel.append(row);
+  const members = new Set();
+  const collect = (m) => { members.add(m.id); if (m.kind === "group") m.children.forEach(collect); };
+  collect(n);
+  const level = n.kind === "file" || n.kind === "group" ? "file" : "symbol";
+  for (const [title, edges, other] of [["Used by", "in", "source"], ["Depends on", "out", "target"]]) {
+    const links = [...members].flatMap((id) => nodes.get(id)[edges])
+      .filter((e) => e.level === level && !members.has(e[other]));
+    panel.append(html("h3", "", `${title} (${links.length})`));
+    const list = html("ul", "links");
+    for (const e of links.slice(0, 200)) {
+      const item = html("li"), b = html("button", "", `${e.kind.replaceAll("_", " ")} ${e[other]}`);
+      b.type = "button";
+      b.onclick = () => select(e[other], true);
+      b.append(html("div", "meta", [e.resolution !== "resolved" && e.resolution, e.explanation].filter(Boolean).join(": ")));
+      item.append(b);
+      list.append(item);
+    }
+    panel.append(list);
+  }
+}
+
+const canvas = $("canvas");
+let drag = null, moved = false;
+canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX - view.x, y: e.clientY - view.y }; moved = false; });
+addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const x = e.clientX - drag.x, y = e.clientY - drag.y;
+  if (Math.hypot(x - view.x, y - view.y) > 3) moved = true;
+  if (moved) { view.x = x; view.y = y; apply(); }
+});
+addEventListener("pointerup", () => { drag = null; });
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const box = canvas.getBoundingClientRect();
+  zoom(Math.exp(-e.deltaY * 0.0015), e.clientX - box.left, e.clientY - box.top);
+}, { passive: false });
+const target = (e) => e.target.closest?.(".node")?.dataset.id;
+canvas.addEventListener("click", (e) => {
+  if (moved) return;
+  const id = target(e);
+  if (id && e.detail < 2) select(id);
+});
+canvas.addEventListener("dblclick", (e) => {
+  const id = target(e), n = nodes.get(id);
+  if (n?.children.length) toggle(id); else if (n) open(n);
+});
+canvas.addEventListener("keydown", (e) => {
+  const id = target(e);
+  if (id && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    if (selected === id && nodes.get(id).children.length) toggle(id); else select(id);
+  }
+});
+addEventListener("keydown", (e) => {
+  if (e.target instanceof HTMLInputElement) return;
+  const box = canvas.getBoundingClientRect(), cx = box.width / 2, cy = box.height / 2;
+  if (e.key === "+" || e.key === "=") zoom(1.2, cx, cy);
+  else if (e.key === "-") zoom(1 / 1.2, cx, cy);
+  else if (e.key === "0" || e.key === "f") fit();
+  else if (e.key === "/") { e.preventDefault(); $("search").focus(); }
+});
+$("fit").onclick = fit;
+$("impact").onchange = () => draw();
+$("groups").onclick = () => { expanded.clear(); draw(true); inspect(); };
+$("files").onclick = () => { expanded.clear(); for (const n of nodes.values()) if (n.kind === "group") expanded.add(n.id); draw(true); inspect(); };
+$("search").oninput = (e) => {
+  const query = e.target.value.trim().toLowerCase();
+  const found = query ? [...nodes.values()].filter((n) => n.id.toLowerCase().includes(query)).slice(0, 30) : [];
+  $("names").replaceChildren(...found.map((n) => Object.assign(document.createElement("option"), { value: n.id })));
+};
+$("search").onchange = (e) => {
+  const query = e.target.value.trim().toLowerCase();
+  if (!query) return;
+  const all = [...nodes.values()];
+  const hit = nodes.get(e.target.value) ?? all.find((n) => n.label.toLowerCase() === query) ??
+    all.find((n) => n.id.toLowerCase().includes(query));
+  if (hit) select(hit.id, true); else $("status").textContent = `Nothing matches "${e.target.value}".`;
+};
+$("title").textContent = data.name;
+addEventListener("resize", fit);
+const groups = [...nodes.values()].filter((n) => n.kind === "group");
+// Small repositories are more useful with their files visible right away.
+if (nodes.size && [...nodes.values()].filter((n) => n.kind === "file").length <= 40) groups.forEach((n) => expanded.add(n.id));
+if (data.focus) { $("impact").checked = true; select(data.focus, true); } else { draw(true); inspect(); }
+</script>
+</body>
+</html>
