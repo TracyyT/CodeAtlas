@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sample-path"
+description = "Enables the sample_path command without any pre-configured scope."
+commands.allow = ["sample_path"]
+
+[[permission]]
+identifier = "deny-sample-path"
+description = "Denies the sample_path command without any pre-configured scope."
+commands.deny = ["sample_path"]

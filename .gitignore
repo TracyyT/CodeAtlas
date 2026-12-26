@@ -1,6 +1,7 @@
 target/
 node_modules/
 dist/
+dist-browser/
 out/
 *.vsix
 .DS_Store
