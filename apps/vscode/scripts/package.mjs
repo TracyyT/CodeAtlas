@@ -18,5 +18,6 @@ rmSync(join(extension, "bin"), { recursive: true, force: true });
 mkdirSync(join(extension, "bin"));
 copyFileSync(engine, join(extension, "bin", binary));
 copyFileSync(join(repository, "LICENSE"), join(extension, "LICENSE"));
+copyFileSync(join(repository, "licenses/command-line.txt"), join(extension, "THIRD_PARTY_LICENSES.txt"));
 await createVSIX({ cwd: extension, target, packagePath, dependencies: false });
 console.log(packagePath);

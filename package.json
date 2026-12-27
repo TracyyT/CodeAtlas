@@ -13,6 +13,7 @@
   },
   "scripts": {
     "types": "npm run generate -w packages/shared-types",
+    "licenses": "node scripts/licenses.mjs",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",

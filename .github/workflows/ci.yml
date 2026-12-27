@@ -44,6 +44,8 @@ jobs:
       - run: npm ci
       - name: Check that the generated types are current
         run: npm run types -- --check
+      - name: Check that the license texts are current
+        run: npm run licenses -- --check
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

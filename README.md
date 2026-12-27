@@ -194,5 +194,5 @@ checks.
 
 ## License
 
-[MIT](LICENSE). Notices for bundled components are in
-[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md) leads to the
+licenses of all bundled packages.

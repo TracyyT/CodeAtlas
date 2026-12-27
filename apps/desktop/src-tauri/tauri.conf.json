@@ -39,7 +39,8 @@
     ],
     "resources": {
       "../../../fixtures/typescript/webapp": "sample",
-      "../../../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md"
+      "../../../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+      "../../../licenses/desktop.txt": "THIRD_PARTY_LICENSES.txt"
     }
   }
 }
