@@ -12,3 +12,4 @@ playwright-report/
 apps/desktop/src-tauri/gen/
 apps/vscode/bin/
 apps/vscode/LICENSE
+apps/vscode/THIRD_PARTY_LICENSES.txt

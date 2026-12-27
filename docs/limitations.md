@@ -32,9 +32,6 @@
   code on all three, but creates no installers.
 - Development happened on macOS 27.2 with Apple silicon. The finished desktop
   application has not been opened on Linux or Windows.
-- Before binaries are distributed, the license texts of all bundled packages
-  have to be collected. `THIRD_PARTY_NOTICES.md` covers only the one with special
-  terms.
 - The desktop bundle and the extension package are neither signed nor published.
 - The end-to-end tests drive the desktop interface in Chromium on Linux. In the packaged
   application on macOS, opening a repository and drawing its graph was checked,
