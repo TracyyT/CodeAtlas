@@ -32,6 +32,7 @@ cargo test --workspace --locked
 # Interface and extension; needs Node.js 22.18 or later
 npm ci
 npm run types -- --check
+npm run licenses -- --check
 npm run lint
 npm run typecheck
 npm test                                  # needs a built engine
@@ -60,6 +61,20 @@ the application itself, run `npx tauri dev` in `apps/desktop`.
 
 After changing the types in `crates/codeatlas-service/src/protocol.rs`, run
 `npm run types`.
+
+## Changing dependencies
+
+Run `npm run licenses` after changing a dependency that ends up in one of the
+programs. It updates the lists in `licenses`, and stops at packages that need a
+decision:
+
+- No license text: add the text from the package's repository to `licenses/extra`
+  and name the file in `scripts/licenses.mjs`.
+- A license that is not accepted yet: read its terms before adding it to the list
+  in the script.
+
+`licenses/extra/rust-standard-library.txt` covers the library that is part of
+every Rust program. Review it when moving to a newer Rust version.
 
 ## Guidelines
 
