@@ -75,7 +75,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev xvfb imagemagick
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev xvfb imagemagick dbus-daemon
       - run: npm ci
       - run: npm run build -w apps/desktop
       - run: cargo fmt --check
@@ -99,7 +99,8 @@ jobs:
         run: npm run check:installer -w apps/desktop
       - name: Install and start the application
         if: runner.os == 'Linux'
-        run: xvfb-run -a -s "-screen 0 1440x900x24" npm run check:installer -w apps/desktop
+        # Desktop services have to start inside the session that has the screen.
+        run: xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- npm run check:installer -w apps/desktop
       - uses: actions/upload-artifact@v4
         if: always() && runner.os != 'macOS'
         with:

@@ -28,31 +28,44 @@ function requireFiles(folder) {
   for (const file of FILES) if (!existsSync(join(folder, file))) throw new Error(`${file} is not installed`);
 }
 
-/** The window belongs to the web view, so its process shows that it started. */
-async function start(program, webView, capture) {
+/**
+ * Starts the application and stops it again. `webView` tells whether the process
+ * that draws the interface exists, and `capture` takes a picture of the screen.
+ */
+async function start(program, { webView, capture, processes } = {}) {
   let output = "";
+  let early;
   const child = spawn(program, [], { stdio: ["ignore", "ignore", "pipe"] });
   child.stderr.on("data", (data) => (output += data));
   const ended = new Promise((resolve) => {
     child.on("error", (error) => resolve(error.message));
     child.on("exit", (code, signal) => resolve(`exited with ${code ?? signal}`));
-  });
-  try {
-    const early = await Promise.race([ended, sleep(10_000)]);
+  }).then((reason) => (early = reason));
+  const wait = async (ms) => {
+    await Promise.race([ended, sleep(ms)]);
     if (early) throw new Error(`The application did not keep running: ${early}\n${output}`);
-    if (capture) {
-      mkdirSync(dirname(screenshot), { recursive: true });
-      try {
-        capture();
-      } catch (error) {
-        console.warn(`No screenshot: ${error.message}`);
+  };
+  const picture = () => {
+    mkdirSync(dirname(screenshot), { recursive: true });
+    capture?.();
+  };
+  try {
+    const started = Date.now();
+    while (webView && !webView()) {
+      if (Date.now() - started > 60_000) {
+        picture();
+        throw new Error(`The web view did not start.\n${output}\n${processes?.() ?? ""}`);
       }
+      await wait(500);
     }
-    if (webView && !webView()) throw new Error(`The web view did not start.\n${output}`);
+    if (webView) console.log(`The web view started after ${((Date.now() - started) / 1000).toFixed(1)} s.`);
+    await wait(8_000); // Time to draw, or to fail.
+    picture();
   } finally {
     child.kill();
     await Promise.race([ended, sleep(5_000)]);
   }
+  if (output) console.log(`Messages of the application:\n${output.trim()}`);
   console.log("The application starts.");
 }
 
@@ -92,11 +105,14 @@ async function linux() {
   if (!license || !program) throw new Error(`unexpected contents:\n${files.join("\n")}`);
   requireFiles(dirname(license));
   if (!files.some((path) => path.endsWith(".desktop"))) throw new Error("there is no menu entry");
-  await start(
-    program,
-    () => run("ps", ["-eo", "args"]).includes("WebKitWebProcess"),
-    () => run("import", ["-window", "root", screenshot]),
-  );
+  const processes = () => run("ps", ["-ww", "-eo", "pid,ppid,etime,stat,wchan:24,args"]);
+  await start(program, {
+    webView: () => processes().includes("WebKitWebProcess"),
+    capture: () => run("import", ["-window", "root", screenshot]),
+    processes,
+  });
+  const colors = Number(run("identify", ["-format", "%k", screenshot]));
+  if (colors < 20) throw new Error(`the window is empty: the screen has ${colors} colors`);
   run("sudo", ["apt-get", "remove", "-y", name]);
   if (existsSync(program)) throw new Error("the application was not removed");
 }
@@ -113,11 +129,10 @@ async function windows() {
     $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
     [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
     $image.Save('${screenshot}')`;
-  await start(
-    program,
-    () => run("tasklist", ["/FI", "IMAGENAME eq msedgewebview2.exe"]).includes("msedgewebview2.exe"),
-    () => run("powershell", ["-NoProfile", "-Command", capture]),
-  );
+  await start(program, {
+    webView: () => run("tasklist", ["/FI", "IMAGENAME eq msedgewebview2.exe"]).includes("msedgewebview2.exe"),
+    capture: () => run("powershell", ["-NoProfile", "-Command", capture]),
+  });
   run(join(folder, "uninstall.exe"), ["/S"]);
   // The uninstaller continues in a copy of itself.
   for (let i = 0; i < 30 && existsSync(program); i++) await sleep(1000);
