@@ -62,8 +62,13 @@ cd apps/desktop
 npx tauri build
 ```
 
-The result is in `apps/desktop/src-tauri/target/release/bundle`. It is not
-signed. `npx tauri dev` starts it without packaging.
+The installer is in `apps/desktop/src-tauri/target/release/bundle`: a disk image
+on macOS, a `.deb` package on Linux, and a setup program on Windows.
+`npx tauri dev` starts the application without packaging.
+
+The installers have no verified signature, so macOS and Windows warn about copies
+that were downloaded. On macOS, allow the application under System Settings,
+Privacy & Security.
 
 ### Visual Studio Code extension
 

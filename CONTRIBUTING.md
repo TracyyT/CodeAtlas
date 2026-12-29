@@ -48,7 +48,13 @@ npm run test:host -w apps/vscode
 # Desktop host; the interface has to be built first
 npm run build -w apps/desktop
 cd apps/desktop/src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
+
+# Installer; on Linux and Windows this installs and removes the application
+cd apps/desktop && npx tauri build && npm run check:installer
 ```
+
+CI keeps the installers of each run for 14 days, under "Artifacts" on the page of
+the run.
 
 `VSCODE_VERSION=1.100.0 npm run test:host -w apps/vscode` tests the oldest
 supported editor.

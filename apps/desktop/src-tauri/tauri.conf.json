@@ -25,11 +25,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["app", "dmg", "deb", "nsis"],
     "category": "DeveloperTool",
     "shortDescription": "Understand your codebase. See the impact.",
     "license": "MIT",
-    "licenseFile": "../../../LICENSE",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -39,8 +38,18 @@
     ],
     "resources": {
       "../../../fixtures/typescript/webapp": "sample",
+      "../../../LICENSE": "LICENSE.txt",
       "../../../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
       "../../../licenses/desktop.txt": "THIRD_PARTY_LICENSES.txt"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libc6 (>= 2.39)"]
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "13.1",
+      "signingIdentity": "-"
     }
   }
 }

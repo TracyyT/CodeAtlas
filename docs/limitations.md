@@ -28,11 +28,15 @@
 ## Platforms
 
 - CI builds and tests the engine, the command line, and the VS Code extension on
-  Linux, macOS, and Windows. It builds the desktop application and tests its Rust
-  code on all three, but creates no installers.
-- Development happened on macOS 27.2 with Apple silicon. The finished desktop
-  application has not been opened on Linux or Windows.
-- The desktop bundle and the extension package are neither signed nor published.
+  Linux, macOS, and Windows. It also builds an installer for the desktop
+  application on all three, installs it, and checks that the application starts.
+- Development happened on macOS 27.2 with Apple silicon. On Linux and Windows,
+  nobody has worked with the desktop application yet.
+- The macOS installer is for Apple silicon and macOS 13.1 or later. The Linux
+  package is for 64-bit Intel and AMD computers with glibc 2.39 or later, such as
+  Ubuntu 24.04. The Windows installer is for 64-bit Intel and AMD computers.
+- The installers and the extension package have no verified signature and are not
+  published.
 - The end-to-end tests drive the desktop interface in Chromium on Linux. In the packaged
   application on macOS, opening a repository and drawing its graph was checked,
   but there is no automated test in the system web view.
