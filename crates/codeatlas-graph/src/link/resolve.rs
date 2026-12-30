@@ -559,6 +559,8 @@ impl Linker<'_> {
 
         // `export *` never forwards the default export.
         let mut through_external = None;
+        // Absence proves nothing where a part of the declarations is unknown.
+        let mut incomplete = !facts.syntax_errors.is_empty();
         if name != "default" {
             for star in &tables.stars {
                 let result = self
@@ -578,6 +580,7 @@ impl Linker<'_> {
                         results.push(Ok(found));
                     }
                     Err(external @ Failure::External(_)) => through_external = Some(external),
+                    Err(Failure::NotAnalyzed | Failure::UnknownMember(_)) => incomplete = true,
                     Err(_) => {}
                 }
             }
@@ -627,7 +630,11 @@ impl Linker<'_> {
             }
             _ => {}
         }
-        Err(through_external.unwrap_or(Failure::MissingName(module.to_string())))
+        Err(match through_external {
+            Some(external) => external,
+            None if incomplete => Failure::UnknownMember(name.to_owned()),
+            None => Failure::MissingName(module.to_string()),
+        })
     }
 
     fn python_submodule(&mut self, directory: &str, name: &str) -> Option<Found> {

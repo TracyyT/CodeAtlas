@@ -45,7 +45,7 @@ These make a link `inferred`:
 | `dynamic_specifier` | The import is computed at runtime |
 | `unknown_name` | Not declared in the file, such as a builtin |
 | `unknown_receiver` | The type of the receiver is unknown |
-| `unknown_member` | The type is known, but has no such member |
+| `unknown_member` | The type has no such member, or the module could not be read completely |
 
 Only `missing_module` and `missing_name` indicate a likely mistake and lead to a
 finding. The others are limits of the analysis.

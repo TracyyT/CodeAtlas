@@ -172,7 +172,9 @@ pub(super) fn export_statement<'t>(b: &mut Builder<'t>, node: Node<'t>, cx: Cont
     let source = node
         .child_by_field_name("source")
         .and_then(|s| string_value(b, s));
-    let type_only = has_token(node, "type");
+    // The text matters where the grammar does not know the keyword.
+    let type_only =
+        has_token(node, "type") || super::repair::type_of_star_export(b.text(node)).is_some();
     let mut cursor = node.walk();
     let children: Vec<_> = node.named_children(&mut cursor).collect();
     for decorator in children.iter().filter(|c| c.kind() == "decorator") {

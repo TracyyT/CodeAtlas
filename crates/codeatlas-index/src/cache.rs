@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Bump whenever extraction output or the layout of [`FileFacts`] changes.
-const CACHE_SCHEMA: u32 = 1;
+const CACHE_SCHEMA: u32 = 2;
 const MAGIC: &[u8; 8] = b"CATLASv1";
 
 pub(crate) type ContentHash = [u8; 32];

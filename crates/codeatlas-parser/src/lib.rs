@@ -45,6 +45,12 @@ pub trait LanguageAdapter: Sync {
     fn grammar(&self, language: Language) -> tree_sitter::Language;
     fn metric_rules(&self) -> &'static MetricRules;
     fn extract<'t>(&self, root: Node<'t>, builder: &mut Builder<'t>);
+
+    /// Replaces valid code that the grammar does not know by code of the same
+    /// length and meaning. Consulted only for files with syntax errors.
+    fn rewrite(&self, _language: Language, _source: &str) -> Option<String> {
+        None
+    }
 }
 
 fn adapter(language: Language) -> &'static dyn LanguageAdapter {
@@ -65,10 +71,32 @@ pub fn parse(language: Language, source: &str) -> Result<FileFacts, ParseError> 
     parser
         .set_language(&adapter.grammar(language))
         .map_err(|e| ParseError::Grammar(e.to_string()))?;
-    let tree = parser.parse(source, None).ok_or(ParseError::NoTree)?;
+    let mut tree = parser.parse(source, None).ok_or(ParseError::NoTree)?;
+    if tree.root_node().has_error()
+        && let Some(rewritten) = adapter.rewrite(language, source)
+        && let Some(other) = parser.parse(&rewritten, None)
+        && damage(other.root_node()) < damage(tree.root_node())
+    {
+        tree = other;
+    }
     let mut builder = Builder::new(source, language);
     adapter.extract(tree.root_node(), &mut builder);
     Ok(builder.finish(tree.root_node(), adapter.metric_rules()))
+}
+
+/// How much of a file the grammar could not make sense of.
+fn damage(root: Node<'_>) -> usize {
+    let mut total = 0;
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        if node.is_error() || node.is_missing() {
+            total += 1 + node.byte_range().len();
+        } else if node.has_error() {
+            let mut cursor = node.walk();
+            stack.extend(node.children(&mut cursor));
+        }
+    }
+    total
 }
 
 /// Parses without extracting. Exposed so benchmarks can separate the cost of
