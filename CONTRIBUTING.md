@@ -82,6 +82,15 @@ decision:
 `licenses/extra/rust-standard-library.txt` covers the library that is part of
 every Rust program. Review it when moving to a newer Rust version.
 
+## Releasing
+
+1. Set the version in `Cargo.toml`, `apps/desktop/src-tauri/Cargo.toml`,
+   `apps/desktop/src-tauri/tauri.conf.json`, and `apps/vscode/package.json`, and
+   describe the release in `docs/releases/<version>.md`.
+2. Push a tag such as `v0.1.0`. A workflow builds everything and creates a draft
+   release with the files and their checksums.
+3. Try the files, then publish the draft on GitHub.
+
 ## Guidelines
 
 - Results have to be deterministic. Sort what comes out of a hash map.
