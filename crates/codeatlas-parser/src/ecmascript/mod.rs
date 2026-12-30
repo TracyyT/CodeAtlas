@@ -5,6 +5,7 @@
 
 mod classes;
 mod modules;
+mod repair;
 
 use crate::LanguageAdapter;
 use crate::builder::{Builder, Context, NewSymbol, summarize_doc};
@@ -55,6 +56,12 @@ impl LanguageAdapter for EcmaScript {
 
     fn extract<'t>(&self, root: Node<'t>, builder: &mut Builder<'t>) {
         visit_children(builder, root, Context::root());
+    }
+
+    fn rewrite(&self, language: Language, source: &str) -> Option<String> {
+        matches!(language, Language::TypeScript | Language::Tsx)
+            .then(|| repair::rewrite(source))
+            .flatten()
     }
 }
 

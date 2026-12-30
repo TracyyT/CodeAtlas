@@ -306,3 +306,32 @@ fn survives_malformed_and_hostile_input() {
     let chain = format!("x = 1{}", "+a".repeat(20_000));
     parse(TS, &chain);
 }
+
+#[test]
+fn signatures_on_their_own_line_need_no_semicolon() {
+    let facts = parse(
+        TS,
+        r#"
+interface Get {
+  <K extends string>(key: K): K[]
+  // with a default
+  <K, V>(key: K, value: V): V
+}
+export type * from './types'
+export type Env = { a: Get }
+"#,
+    );
+    assert!(facts.syntax_errors.is_empty(), "{:?}", facts.syntax_errors);
+    let env = facts.symbol("Env");
+    assert!(env.exported);
+    assert_eq!((env.range.start.line, env.range.start.column), (8, 8));
+    let star = &facts.imports[0];
+    assert_eq!(star.specifier, "./types");
+    assert!(star.type_only);
+}
+
+#[test]
+fn real_syntax_errors_are_still_reported() {
+    let facts = parse(TS, "export type * from './types'\nfunction broken( {\n");
+    assert!(!facts.syntax_errors.is_empty());
+}

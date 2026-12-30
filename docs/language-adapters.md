@@ -34,8 +34,6 @@ same workspace by their name in `Cargo.toml`.
   from the tokens and marked `inferred`.
 - `cfg` attributes and `#[path]` are not evaluated.
 - Python changes to `sys.path` and dynamically created attributes are not seen.
-- `export type * from` is reported as a syntax error, because the grammar does
-  not know it yet. The dependency is still found.
 - Vue, Svelte, and Astro files are not read, so imports made only there are
   missing.
 
