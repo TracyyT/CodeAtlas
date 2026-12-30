@@ -110,6 +110,27 @@ fn declared_dependencies_can_be_workspace_packages() {
     );
 }
 
+/// A name may be declared in the part of a file that could not be read.
+#[test]
+fn names_in_damaged_files_are_not_missing() {
+    let p = project(&[
+        ("damaged.ts", "export const a = 1;\nexport function ( {"),
+        ("sound.ts", "export const b = 1;"),
+        ("index.ts", "export * from './damaged';"),
+        (
+            "use.ts",
+            "import { x } from './damaged'; import { y } from './index'; import { z } from './sound';",
+        ),
+    ]);
+    let unresolved = p.unresolved();
+    let missing: Vec<_> = unresolved
+        .iter()
+        .filter(|u| u.ends_with("MissingName"))
+        .collect();
+    assert_eq!(missing.len(), 1, "{unresolved:?}");
+    assert!(missing[0].contains("sound"), "{unresolved:?}");
+}
+
 #[test]
 fn conflicting_star_exports_are_ambiguous() {
     let p = project(&[
