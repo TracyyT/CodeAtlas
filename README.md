@@ -10,7 +10,12 @@ application, and a Visual Studio Code extension.
 It never runs the code it reads, needs no account, and sends nothing over the
 network.
 
-![The desktop interface with an architecture graph. Files that depend on the selected function are marked as direct or indirect dependents.](docs/images/architecture.png)
+![A recording of the desktop interface. It opens the Excalidraw repository, shows the graph of its packages, and lists what a change to the function mutateElement may affect.](docs/images/demo.gif)
+
+The recording shows [Excalidraw](https://github.com/excalidraw/excalidraw), about
+250,000 lines of TypeScript. Reading and linking all of it takes about 0.3 seconds
+on an Apple M5 Pro. The function `mutateElement` has 28 direct dependents, and
+another 1,581 depend on it through others.
 
 ## Features
 
@@ -41,8 +46,15 @@ What is understood in each language is described in
 
 ## Install
 
-There are no published packages yet, so CodeAtlas is built from source. It needs
-[Rust](https://rustup.rs) 1.88 or later and a C compiler. The desktop
+The [Releases](https://github.com/TracyyT/codeatlas/releases) page has the desktop
+application, the command line, and the Visual Studio Code extension for macOS
+(Apple silicon), Windows, and Linux (Intel and AMD). They have no verified
+signature, so macOS and Windows warn before they start them for the first time.
+The notes of each release explain what to do.
+
+### From source
+
+This needs [Rust](https://rustup.rs) 1.88 or later and a C compiler. The desktop
 application and the extension also need Node.js 22.18 or later.
 
 ```sh
@@ -51,7 +63,7 @@ cd codeatlas
 cargo install --locked --path crates/codeatlas-cli
 ```
 
-### Desktop application
+#### Desktop application
 
 Install the [system libraries for Tauri](https://tauri.app/start/prerequisites/)
 first.
@@ -66,11 +78,8 @@ The installer is in `apps/desktop/src-tauri/target/release/bundle`: a disk image
 on macOS, a `.deb` package on Linux, and a setup program on Windows.
 `npx tauri dev` starts the application without packaging.
 
-The installers have no verified signature, so macOS and Windows warn about copies
-that were downloaded. On macOS, allow the application under System Settings,
-Privacy & Security.
 
-### Visual Studio Code extension
+#### Visual Studio Code extension
 
 ```sh
 npm ci
@@ -118,7 +127,11 @@ thresholds go into [`codeatlas.toml`](docs/configuration.md).
 
 ## Applications
 
-The desktop application shows the same impact as a graph:
+The desktop application starts with a map of the repository:
+
+![The desktop interface with an architecture graph. Files that depend on the selected function are marked as direct or indirect dependents.](docs/images/architecture.png)
+
+It shows the same impact as above as a graph:
 
 ![The impact view with the dependents of a function, arranged by distance.](docs/images/impact.png)
 
@@ -127,9 +140,9 @@ the Problems panel:
 
 ![Visual Studio Code with a source file on the left and the dependency graph on the right.](docs/images/vscode.png)
 
-The desktop pictures were taken from the application's interface running in
-Chromium against the real engine; window borders are therefore missing. All of
-them show the bundled example.
+The desktop pictures and the recording were taken from the application's interface
+running in Chromium against the real engine; window borders are therefore missing.
+The pictures show the bundled example.
 
 ## Architecture
 

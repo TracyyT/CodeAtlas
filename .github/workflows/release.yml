@@ -1,0 +1,80 @@
+# Builds the downloads for a version tag and attaches them to a draft release.
+# Nobody else sees the draft until it is published by hand.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-24.04, installer: deb, extension: deb }
+          - { os: macos-latest, installer: dmg, extension: dmg }
+          - { os: windows-latest, installer: nsis, extension: exe }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - name: Install system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev
+      - run: npm ci
+      - run: npm run licenses -- --check
+      - run: cargo build --release --locked -p codeatlas-cli
+      - name: Pack the command line
+        run: node scripts/pack-cli.mjs
+      - name: Package the extension
+        run: npm run package -w apps/vscode
+      - name: Build the installer
+        run: npx tauri build --bundles ${{ matrix.installer }}
+        working-directory: apps/desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.os }}
+          path: |
+            target/packages/*
+            apps/vscode/*.vsix
+            apps/desktop/src-tauri/target/release/bundle/${{ matrix.installer }}/CodeAtlas*.${{ matrix.extension }}
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    name: Draft the release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: downloads
+      - name: Collect the files
+        run: |
+          mkdir release
+          find downloads -type f -exec mv -n {} release/ \;
+          cd release
+          sha256sum * | tee ../SHA256SUMS
+          mv ../SHA256SUMS .
+          test "$(ls | wc -l)" -eq 10
+      - name: Create the draft
+        run: gh release create "$TAG" release/* --draft --verify-tag --title "CodeAtlas ${TAG#v}" --notes-file "docs/releases/${TAG#v}.md"

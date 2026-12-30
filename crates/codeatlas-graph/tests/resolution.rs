@@ -82,6 +82,34 @@ fn workspace_packages_are_inferred() {
     assert!(edge.explanation.as_deref().unwrap().contains("@acme/ui"));
 }
 
+/// Packages of a monorepo usually list each other as dependencies.
+#[test]
+fn declared_dependencies_can_be_workspace_packages() {
+    let p = project(&[
+        ("tsconfig.json", r#"{"compilerOptions":{"baseUrl":"."}}"#),
+        (
+            "packages/ui/package.json",
+            r#"{"name":"@acme/ui","exports":{".":{"acme-source":"./src/index.ts","default":"./dist/index.js"}}}"#,
+        ),
+        ("packages/ui/src/index.ts", "export function button() {}"),
+        (
+            "apps/web/package.json",
+            r#"{"name":"web","dependencies":{"@acme/ui":"workspace:*","react":"19"}}"#,
+        ),
+        (
+            "apps/web/main.ts",
+            "import {button} from '@acme/ui'; import {useState} from 'react'; button(); useState();",
+        ),
+    ]);
+    let edge = p.edge("apps/web/main.ts", "packages/ui/src/index.ts#button");
+    assert_eq!(edge.resolution, Resolution::Inferred);
+    let unresolved = p.unresolved();
+    assert!(
+        unresolved.contains(&"apps/web/main.ts: react External".into()),
+        "{unresolved:?}"
+    );
+}
+
 #[test]
 fn conflicting_star_exports_are_ambiguous() {
     let p = project(&[

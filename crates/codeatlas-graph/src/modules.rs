@@ -181,6 +181,10 @@ impl ModuleResolver {
         {
             return Some(resolved(path));
         }
+        // Packages of a repository declare each other as dependencies, too.
+        if let Some(target) = self.workspace_package(specifier) {
+            return Some(target);
+        }
         // A pattern such as `@scope/*` can overlap with published packages.
         if self.layout.dependencies.contains(package_name(specifier)) {
             return Some(ModuleTarget::External(package_name(specifier).to_owned()));
