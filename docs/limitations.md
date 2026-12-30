@@ -35,8 +35,8 @@
 - The macOS installer is for Apple silicon and macOS 13.1 or later. The Linux
   package is for 64-bit Intel and AMD computers with glibc 2.39 or later, such as
   Ubuntu 24.04. The Windows installer is for 64-bit Intel and AMD computers.
-- The installers and the extension package have no verified signature and are not
-  published.
+- The installers and the command line have no verified signature. The extension is
+  not in the Marketplace.
 - The end-to-end tests drive the desktop interface in Chromium on Linux. In the packaged
   application on macOS, opening a repository and drawing its graph was checked,
   but there is no automated test in the system web view.
